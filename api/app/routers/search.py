@@ -82,10 +82,20 @@ def search(
 
     if tags:
         # AND semantics: the recipe must carry every requested tag.
+        #
+        # Written as a single uncorrelated IN-subquery rather than a correlated
+        # count per row. The correlated form re-runs once per candidate recipe
+        # (231k times for an unfiltered browse); this form resolves the tag set
+        # once off recipe_tag_tag_idx and hash-joins the result.
         where.append("""
-            (SELECT count(DISTINCT t.name) FROM recipe_tag rt
-             JOIN tag t ON t.id = rt.tag_id
-             WHERE rt.recipe_id = r.id AND t.name = ANY(%s)) = %s
+            r.id IN (
+                SELECT rt.recipe_id
+                FROM recipe_tag rt
+                JOIN tag t ON t.id = rt.tag_id
+                WHERE t.name = ANY(%s)
+                GROUP BY rt.recipe_id
+                HAVING count(DISTINCT t.name) = %s
+            )
         """)
         params.extend([tags, len(tags)])
 

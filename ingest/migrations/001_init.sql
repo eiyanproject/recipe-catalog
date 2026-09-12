@@ -54,10 +54,13 @@ CREATE TABLE IF NOT EXISTS tag (
     name TEXT NOT NULL UNIQUE
 );
 
+-- No primary key here on purpose. Bulk-loading 4.1M rows against a
+-- (recipe_id, tag_id) unique index costs one index probe per row and turns a
+-- 40-second insert into a 20-minute one. The uniqueness constraint is added
+-- after the load, in 002_search.sql, where it builds in a single sort.
 CREATE TABLE IF NOT EXISTS recipe_tag (
     recipe_id BIGINT NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
-    tag_id    INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    PRIMARY KEY (recipe_id, tag_id)
+    tag_id    INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS review (

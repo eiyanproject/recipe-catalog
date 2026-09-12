@@ -16,4 +16,6 @@ CREATE INDEX IF NOT EXISTS ingredient_recipe_idx   ON ingredient (recipe_id);
 CREATE INDEX IF NOT EXISTS ingredient_name_idx     ON ingredient (name_normalized);
 CREATE INDEX IF NOT EXISTS ingredient_name_trgm_idx ON ingredient USING GIN (name_normalized gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS recipe_tag_tag_idx      ON recipe_tag (tag_id);
+-- Deferred from 001 so the bulk insert runs unindexed; see the note there.
+CREATE UNIQUE INDEX IF NOT EXISTS recipe_tag_pk_idx  ON recipe_tag (recipe_id, tag_id);
 CREATE INDEX IF NOT EXISTS review_recipe_idx       ON review (recipe_id);

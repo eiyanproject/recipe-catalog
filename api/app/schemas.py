@@ -1,4 +1,7 @@
-from datetime import date
+# Aliased: the ReviewOut/RecipeDetail field named `date` would otherwise
+# shadow the type inside the class body, and pydantic would resolve the
+# annotation to Optional[None] and reject every real date.
+from datetime import date as Date
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -60,14 +63,14 @@ class PantryCard(RecipeCard):
 class ReviewOut(BaseModel):
     rating: Optional[int] = None
     review: Optional[str] = None
-    date: Optional[date] = None
+    date: Optional[Date] = None
 
 
 class RecipeDetail(RecipeCard):
     instructions: list[str] = Field(default_factory=list)
     ingredients: list[IngredientOut] = Field(default_factory=list)
     nutrition: Optional[NutritionOut] = None
-    submitted: Optional[date] = None
+    submitted: Optional[Date] = None
     external_id: Optional[str] = None
     source_url: Optional[str] = None
     attribution: Optional[str] = None

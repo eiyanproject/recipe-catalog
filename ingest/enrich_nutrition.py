@@ -42,7 +42,8 @@ NUTRIENTS = {
     "1003": "protein_g",
     "1004": "fat_g",
     "1005": "carbs_g",
-    "2000": "sugar_g",    # Total sugars
+    "2000": "sugar_g",    # Sugars, total including NLEA
+    "1063": "sugar_g",    # same measure under the older id, whichever is present
     "1079": "fiber_g",
     "1093": "sodium_mg",
 }
@@ -68,8 +69,14 @@ def fetch(dest: str, url: str) -> str:
 
 
 def _find(zf: zipfile.ZipFile, name: str) -> str:
+    """Match on exact basename.
+
+    A suffix match is wrong here: the archive also contains
+    `sr_legacy_food.csv`, which ends with "food.csv", sorts earlier, and has
+    only (fdc_id, NDB_number) -- so a suffix match silently yields zero foods.
+    """
     for n in zf.namelist():
-        if n.lower().endswith(name):
+        if n.rsplit("/", 1)[-1].lower() == name.lower():
             return n
     raise FileNotFoundError(name + " not in archive: " + ", ".join(zf.namelist()[:10]))
 
@@ -127,7 +134,9 @@ def match(conn: psycopg.Connection, min_sim: float) -> tuple[int, int]:
     with conn.cursor() as cur:
         # pg_trgm's % operator uses the GIN index; the similarity threshold is
         # set per-session so the index can prefilter before we rank.
-        cur.execute("SET pg_trgm.similarity_threshold = %s", (min_sim,))
+        # SET takes no bind parameters, so the value is formatted in. min_sim
+        # is argparse-typed float, so there is nothing injectable here.
+        cur.execute("SET pg_trgm.similarity_threshold = " + repr(float(min_sim)))
         cur.execute("TRUNCATE ingredient_nutrition")
 
         log("  collecting distinct ingredient names")
@@ -157,7 +166,9 @@ def match(conn: psycopg.Connection, min_sim: float) -> tuple[int, int]:
                        u.kcal, u.protein_g, u.fat_g, u.carbs_g,
                        u.sugar_g, u.fiber_g, u.sodium_mg
                 FROM usda_food u
-                WHERE u.description %% nm.n
+                -- Single %, not %%: psycopg only unescapes when bind
+                -- parameters are passed, and this execute() has none.
+                WHERE u.description % nm.n
                 ORDER BY similarity(nm.n, u.description) DESC,
                          length(u.description) ASC
                 LIMIT 1

@@ -189,11 +189,19 @@ def load_children(conn: psycopg.Connection, dsn: str, adapter: BaseAdapter,
 
     with conn.cursor() as cur:
         log("  2d: resolving tags")
+        # DISTINCT over ~4.1M staged rows spills to disk at the server's normal
+        # work_mem (16MB on the tuned LXC profile) and takes ~10 minutes.
+        # Raising it for this one statement cuts that to well under a minute;
+        # SET LOCAL scopes it to the transaction so the setting never leaks.
+        cur.execute("SET LOCAL work_mem = '128MB'")
         cur.execute("INSERT INTO tag (name) SELECT DISTINCT tag_name FROM _tag_stage "
                     "ON CONFLICT (name) DO NOTHING")
+        # No ON CONFLICT: SELECT DISTINCT already guarantees uniqueness, and
+        # recipe_tag carries no unique index at this point (002_search.sql adds
+        # it afterwards) so there is nothing to conflict against.
         cur.execute("INSERT INTO recipe_tag (recipe_id, tag_id) "
                     "SELECT DISTINCT s.recipe_id, t.id FROM _tag_stage s "
-                    "JOIN tag t ON t.name = s.tag_name ON CONFLICT DO NOTHING")
+                    "JOIN tag t ON t.name = s.tag_name")
         cur.execute("DROP TABLE _tag_stage")
     conn.commit()
     return n_ing, n_tag, n_nut
