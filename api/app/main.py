@@ -42,10 +42,22 @@ app.include_router(pantry.router, prefix="/api", tags=["pantry"])
 
 @app.get("/api/health", tags=["meta"])
 def health() -> dict:
+    # Planner estimate, not count(*). The Docker HEALTHCHECK hits this every
+    # 30s and an exact count is a full scan of 231k rows for a number nobody
+    # needs to be exact. Falls back to a real count only on an empty/unanalyzed
+    # table, where the scan is free anyway.
     with cursor() as cur:
-        cur.execute("SELECT count(*) AS n FROM recipe")
-        n = cur.fetchone()["n"]
-    return {"status": "ok", "recipes": n, "public_only": settings.public_only}
+        cur.execute("SELECT reltuples::bigint AS n FROM pg_class WHERE relname = 'recipe'")
+        row = cur.fetchone()
+        n = int(row["n"]) if row and row["n"] and row["n"] > 0 else None
+        if n is None:
+            cur.execute("SELECT count(*) AS n FROM recipe")
+            n = cur.fetchone()["n"]
+    # Named _approx because reltuples drifts between ANALYZEs -- it read
+    # 189,660 against 231,636 actual rows. The exact figure the UI shows
+    # comes from /api/facets.total_recipes, which is cached.
+    return {"status": "ok", "recipes_approx": n,
+            "public_only": settings.public_only}
 
 
 # The built React bundle is served by this same process in production, so the

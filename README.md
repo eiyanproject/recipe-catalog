@@ -15,7 +15,8 @@ HTTP, and the whole corpus lives in your own Postgres.
 - **Pantry search** — enter what you have, get recipes ranked by how few extra
   items you'd need to buy.
 - **Faceted filtering** by cuisine, course, diet tags and cooking time.
-- **USDA nutrition enrichment** for the ingredient vocabulary.
+- **USDA nutrition enrichment** for the ingredient vocabulary (26% of names
+  matched; see Measured performance).
 - **License-aware querying** — one flag switches between "everything" and
   "only sources that permit commercial reuse".
 
@@ -65,6 +66,7 @@ ingest/                      adapters -> canonical schema -> COPY -> Postgres
   adapters/foodcom.py        231k recipes, no quantities, has nutrition
   adapters/themealdb.py      793 recipes, has quantities and images
   ingredient_parser.py       "2 tbsp chopped parsley" -> (2, tbsp, parsley)
+  build_tokens.py            word index that powers pantry search
   load.py                    streaming bulk loader
   enrich_nutrition.py        USDA trigram matching
 api/app/                     FastAPI, read-only
@@ -79,6 +81,53 @@ web/src/                     React + Vite SPA
 in `ingest/adapters/` plus a row in the `ADAPTERS` dict — the schema, loader
 and API never change. Every row carries its `source_id`, and every source
 carries its license.
+
+## Measured performance
+
+Full pipeline run on Docker Desktop / Windows, Postgres tuned to the 2 GB LXC
+profile. Warm timings, 24 results per page:
+
+| Endpoint | Time |
+|---|---|
+| `/api/health` | 13 ms |
+| `/api/facets` (cached) | 6 ms |
+| `/api/recipes/{id}` | 30 ms |
+| `/api/search?q=thai curry` (570 matches) | 136 ms |
+| `/api/search?q=chicken` (41,702 matches) | 770 ms-1.0 s |
+| `/api/search` no query (default landing view) | 160 ms |
+| `/api/pantry` (3-4 terms) | 0.5-1.7 s |
+| `/api/recipes/{id}/similar` | ~2.7 s (known slow, see below) |
+
+Build and load costs:
+
+| Step | Time | Result |
+|---|---|---|
+| Download Food.com | 11 s | 280 MB |
+| Full ingest | **63 min** | 1,782 MB database |
+| Pantry token index | 3.5 min | 3.5M tokens |
+| USDA enrichment | 27 min | 3,424 of 13,012 names matched |
+| Docker image build | 31 s | 273 MB image |
+| App container at rest | - | **59 MB RSS** |
+
+Two things worth knowing before you tune anything:
+
+- **Relevance search approximates on broad queries.** `ts_rank_cd` over 41,702
+  fat tsvectors costs ~3.6 s of a 4 s request, while the index scan is 250 ms.
+  So relevance sorting ranks only the 2,000 most-reviewed matches
+  (`RANK_POOL` in `search.py`), which cut that to 245 ms. Queries matching
+  fewer than 2,000 recipes are unaffected and remain exact; the response sets
+  `truncated: true` when the approximation applied.
+- **Pantry search uses a word index, not substring matching.** Matching
+  `name_normalized LIKE '%term%'` over 2.1M ingredient rows cost ~3.0 s in the
+  aggregation stage alone; the `ingredient_token` table (migration 004) does
+  the same work in **358 ms** via an index-only scan.
+- **`/similar` is the slowest endpoint** at ~2.7 s and is not yet optimised. It
+  joins the 2.1M-row ingredient table both ways. A materialised
+  ingredient-overlap table would fix it if it matters.
+- **Cold-cache first hits are much slower** than the warm numbers above -- a
+  first pantry query after an idle period measured 19 s here, against a 1.8 GB
+  database with `shared_buffers=256MB`. On a small LXC, budget for this or
+  raise `PG_SHARED_BUFFERS`.
 
 ## Known limitations of this corpus
 

@@ -310,6 +310,10 @@ def main() -> int:
         apply_migration(conn, "002_search.sql")
         finalize(conn, sid)
 
+        log("building pantry token index")
+        from build_tokens import build as build_tokens
+        log("  " + format(build_tokens(conn), ",") + " tokens")
+
     log("done in " + format(time.time() - t0, ".1f") + "s")
     return 0
 

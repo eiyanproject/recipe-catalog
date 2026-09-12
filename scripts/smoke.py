@@ -54,7 +54,8 @@ def main() -> int:
 
     print("health")
     h = call(b, "/health")
-    print(f"       recipes={h.get('recipes'):,}" if h.get("recipes") else "")
+    if h.get("recipes_approx"):
+        print(f"       recipes~{h['recipes_approx']:,} (planner estimate)")
 
     print("\nfacets")
     f = call(b, "/facets")

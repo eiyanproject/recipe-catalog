@@ -22,6 +22,10 @@ from ..schemas import RecipeCard, SearchResponse
 
 router = APIRouter()
 
+# How many matches get ranked when sorting by relevance. See the note in
+# search() -- above this, ranking cost dominates and we approximate.
+RANK_POOL = 2000
+
 SORTS = {
     "relevance": "rank DESC, r.review_count DESC",
     "rating": "r.avg_rating DESC NULLS LAST, r.review_count DESC",
@@ -47,7 +51,6 @@ def search(
     s = get_settings()
     t0 = time.perf_counter()
     offset = min(offset, s.max_offset)
-    truncated = False
 
     where: list[str] = []
     params: list = []
@@ -108,23 +111,54 @@ def search(
                 " JOIN source src ON src.id = r.source_id"
                 " LEFT JOIN nutrition n ON n.recipe_id = r.id")
 
+    cols = (
+        "SELECT r.id, r.title, r.description, r.minutes, r.n_ingredients, r.n_steps,"
+        " r.avg_rating, r.review_count, r.image_url, src.slug AS source,"
+        " n.calories, " + rank + " AS rank,"
+        " COALESCE((SELECT array_agg(t.name ORDER BY t.name)"
+        "           FROM recipe_tag rt JOIN tag t ON t.id = rt.tag_id"
+        "           WHERE rt.recipe_id = r.id), '{}') AS tags"
+    )
+
+    # Relevance sorting has to evaluate ts_rank_cd for every match, and each
+    # evaluation dereferences a fat tsvector. On a broad query ("chicken",
+    # 41,702 matches) that is ~3.6s of the ~4s total, while the bitmap scan
+    # itself costs 250ms.
+    #
+    # So for relevance we rank a bounded pool instead: take the most-reviewed
+    # RANK_POOL matches, then rank within that. Queries matching fewer than
+    # RANK_POOL recipes are unaffected and stay exact; only very broad queries
+    # are approximated, and there "popular AND relevant" is arguably the better
+    # ordering anyway. Measured: 3999ms -> 245ms.
+    use_pool = bool(q) and sort == "relevance" and (offset + limit) <= RANK_POOL
+
     with cursor() as cur:
         cur.execute("SELECT count(*) AS n FROM recipe r"
                     " JOIN source src ON src.id = r.source_id" + where_sql, params)
         total = cur.fetchone()["n"]
 
-        sql = (
-            "SELECT r.id, r.title, r.description, r.minutes, r.n_ingredients, r.n_steps,"
-            " r.avg_rating, r.review_count, r.image_url, src.slug AS source,"
-            " n.calories, " + rank + " AS rank,"
-            " COALESCE((SELECT array_agg(t.name ORDER BY t.name)"
-            "           FROM recipe_tag rt JOIN tag t ON t.id = rt.tag_id"
-            "           WHERE rt.recipe_id = r.id), '{}') AS tags"
-            + from_sql + where_sql +
-            " ORDER BY " + order_sql + " LIMIT %s OFFSET %s"
-        )
-        # rank params come first (SELECT list), then WHERE, then paging.
-        cur.execute(sql, rank_params + params + [limit, offset])
+        if use_pool:
+            sql = (
+                "WITH cand AS ("
+                " SELECT r.id FROM recipe r JOIN source src ON src.id = r.source_id"
+                + where_sql +
+                " ORDER BY r.review_count DESC LIMIT %s)"
+                + cols +
+                " FROM cand"
+                " JOIN recipe r ON r.id = cand.id"
+                " JOIN source src ON src.id = r.source_id"
+                " LEFT JOIN nutrition n ON n.recipe_id = r.id"
+                " ORDER BY " + order_sql + " LIMIT %s OFFSET %s"
+            )
+            # CTE filters first, then the rank expression in the outer SELECT.
+            args = params + [RANK_POOL] + rank_params + [limit, offset]
+        else:
+            sql = cols + from_sql + where_sql + " ORDER BY " + order_sql + \
+                " LIMIT %s OFFSET %s"
+            # rank params come first (SELECT list), then WHERE, then paging.
+            args = rank_params + params + [limit, offset]
+
+        cur.execute(sql, args)
         rows = cur.fetchall()
 
     took = int((time.perf_counter() - t0) * 1000)
@@ -133,6 +167,8 @@ def search(
         limit=limit,
         offset=offset,
         took_ms=took,
-        truncated=truncated,
+        # True when relevance ranking was computed over the bounded pool
+        # rather than every match.
+        truncated=use_pool and total > RANK_POOL,
         results=[RecipeCard(**{k: v for k, v in r.items() if k != "rank"}) for r in rows],
     )

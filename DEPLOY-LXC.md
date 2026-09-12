@@ -17,7 +17,7 @@ Disk breakdown at the recommended profile:
 
 | Item | Size |
 |---|---|
-| Postgres data (full, with review text) | ~1.6 GB |
+| Postgres data (full, with review text) | **1.78 GB** (measured) |
 | Postgres data (`--skip-review-text`) | ~1.1 GB |
 | Raw CSVs during ingest (deletable after) | 644 MB |
 | Docker images (postgres:16-alpine + app) | ~450 MB |
@@ -83,9 +83,14 @@ docker compose -f docker-compose.prod.yml run --rm \
 rm -f data/raw/*.csv
 ```
 
-Ingest peaks around **700 MB RSS** for the Python process (the external_id →
-id map plus COPY buffers). On a 1 GB container, ingest with the app container
-stopped, or ingest from your workstation against the exposed port.
+Measured ingest: **63 minutes** end to end, peaking around 700 MB RSS for the
+Python process (the external_id → id map plus COPY buffers). The two slowest
+stages are the tag resolution (~16 min, a DISTINCT over 4.1M staged rows) and
+the weighted `search_doc` build (~8 min). Raising `PG_WORK_MEM` for the load
+helps the first; the loader already raises it per-statement.
+
+On a 1 GB container, run the ingest with the app container stopped, or ingest
+from your workstation against the exposed port.
 
 ## Postgres tuning by profile
 
@@ -140,4 +145,6 @@ docker compose -f docker-compose.prod.yml exec -T db \
 ```
 
 ~400 MB compressed. The database is fully reproducible from the public CSVs,
-so backing it up is a convenience, not a necessity — a rebuild is ~11 minutes.
+so backing it up is a convenience, not a necessity — though a rebuild is
+**~63 minutes** for the ingest plus ~27 minutes for the USDA enrichment, so
+in practice the dump is worth keeping.

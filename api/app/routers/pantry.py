@@ -3,9 +3,12 @@
 The feature this dataset is uniquely good for: Food.com ships pre-cleaned
 ingredient names, so matching is a text join rather than an NLP problem.
 
-Matching is substring-on-normalized-name via the pg_trgm index, so a pantry
-entry of "chicken" hits "boneless skinless chicken breast". That is deliberately
+Matching is word-level against the ingredient_token index (migration 004), so a
+pantry entry of "chicken" hits "boneless skinless chicken breast". Deliberately
 generous -- users think in ingredients, not in recipe phrasing.
+
+This replaced a `name_normalized LIKE '%term%'` join over the 2.1M-row
+ingredient table, which cost a bitmap heap scan per term.
 """
 from __future__ import annotations
 
@@ -71,14 +74,20 @@ def pantry(
     if s.public_only:
         where.append("src.commercial_ok")
 
+    # Terms are flattened to words and matched against the ingredient_token
+    # index (migration 004) by equality, rather than LIKE '%term%' against the
+    # 2.1M-row ingredient table. Measured 2.7s -> see README.
+    tokens = sorted({w for t in terms for w in t.split() if len(w) > 2})
+    if not tokens:
+        tokens = terms
+
     sql = """
-        WITH want AS (SELECT unnest(%s::text[]) AS term),
-        hits AS (
-            SELECT i.recipe_id, count(DISTINCT i.id) AS matched
-            FROM ingredient i
-            JOIN want w ON i.name_normalized LIKE '%%' || w.term || '%%'
-            GROUP BY i.recipe_id
-            HAVING count(DISTINCT i.id) >= %s
+        WITH hits AS (
+            SELECT it.recipe_id, count(DISTINCT it.ingredient_id) AS matched
+            FROM ingredient_token it
+            WHERE it.token = ANY(%s)
+            GROUP BY it.recipe_id
+            HAVING count(DISTINCT it.ingredient_id) >= %s
         )
         SELECT r.id, r.title, r.description, r.minutes, r.n_ingredients, r.n_steps,
                r.avg_rating, r.review_count, r.image_url, src.slug AS source,
@@ -91,10 +100,14 @@ def pantry(
                          FROM ingredient i2
                          WHERE i2.recipe_id = r.id
                            AND i2.name_normalized <> ''
-                           AND NOT EXISTS (
-                               SELECT 1 FROM want w2
-                               WHERE i2.name_normalized LIKE '%%' || w2.term || '%%'
-                           )), '{}') AS missing_names
+                           -- Array overlap on the words of the name, computed
+                           -- inline. Looking this up in ingredient_token would
+                           -- need an index on ingredient_id, which that table
+                           -- does not carry -- doing so full-scanned 3.5M rows
+                           -- per ingredient and cost more than it saved.
+                           AND NOT (string_to_array(i2.name_normalized, ' ')
+                                    && %s::text[])
+                          ), '{}') AS missing_names
         FROM hits h
         JOIN recipe r ON r.id = h.recipe_id
         JOIN source src ON src.id = r.source_id
@@ -105,8 +118,10 @@ def pantry(
                  r.avg_rating DESC NULLS LAST, r.review_count DESC
         LIMIT %s
     """
-    # param order: terms(CTE), min_matched(HAVING), <filters>, max_missing, limit
-    ordered = [terms, min_matched] + params[1:] + [max_missing, limit]
+    # Placeholder order follows the SQL text: want CTE, hits token filter,
+    # HAVING, the missing_names subquery, then the outer filters and paging.
+    ordered = ([tokens, min_matched, tokens]
+               + params[1:] + [max_missing, limit])
 
     with cursor() as cur:
         cur.execute(sql, ordered)
