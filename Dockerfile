@@ -1,0 +1,43 @@
+# Two-stage: node builds the SPA, python serves it alongside the API.
+# One runtime container instead of a separate nginx, because on a small LXC an
+# extra container costs ~30 MB of RSS for no benefit at this traffic level.
+
+FROM node:22-alpine AS web
+WORKDIR /build
+COPY web/package.json web/package-lock.json* ./
+# npm ci needs a lockfile; fall back to install so a fresh clone still builds.
+RUN npm ci 2>/dev/null || npm install
+COPY web/ ./
+RUN npm run build
+
+
+FROM python:3.12-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY api/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY api/app ./app
+# The pantry router imports the shared normaliser from the ingest package, and
+# the migrations ship so the container can bootstrap an empty database.
+COPY ingest ./ingest
+COPY --from=web /build/dist ./static
+
+RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
+USER appuser
+
+ENV STATIC_DIR=/app/static \
+    PORT=8000
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=4).status==200 else 1)"
+
+# Single worker by default: the workload is IO-bound against Postgres and a
+# second worker doubles RSS for very little throughput on a 1-2 vCPU LXC.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers ${WORKERS:-1}"]

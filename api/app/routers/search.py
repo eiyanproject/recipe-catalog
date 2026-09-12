@@ -1,0 +1,128 @@
+"""Full-text + faceted search.
+
+Ranking uses the weighted search_doc built at ingest time (title A, tags B,
+ingredients C, description D) so a query for "chicken" prefers recipes named
+after it over ones that merely list it.
+
+Pagination is offset-based with a hard cap (settings.max_offset). Keyset would
+page deeper, but a faceted UI wants a total count and jumpable pages, and no
+human scrolls past 10k results. The cap keeps a deep-offset scan from becoming
+a cheap way to pin the CPU on a small LXC.
+"""
+from __future__ import annotations
+
+import time
+from typing import Optional
+
+from fastapi import APIRouter, Query
+
+from ..config import get_settings
+from ..db import cursor
+from ..schemas import RecipeCard, SearchResponse
+
+router = APIRouter()
+
+SORTS = {
+    "relevance": "rank DESC, r.review_count DESC",
+    "rating": "r.avg_rating DESC NULLS LAST, r.review_count DESC",
+    "popular": "r.review_count DESC",
+    "quickest": "r.minutes ASC NULLS LAST",
+    "newest": "r.submitted DESC NULLS LAST",
+    "fewest_ingredients": "r.n_ingredients ASC NULLS LAST",
+}
+
+
+@router.get("/search", response_model=SearchResponse)
+def search(
+    q: Optional[str] = Query(None, description="Free text over title/tags/ingredients"),
+    tags: Optional[list[str]] = Query(None, description="Repeatable; AND-ed together"),
+    max_minutes: Optional[int] = Query(None, ge=1),
+    min_rating: Optional[float] = Query(None, ge=0, le=5),
+    max_ingredients: Optional[int] = Query(None, ge=1),
+    source: Optional[str] = Query(None, description="Source slug"),
+    sort: str = Query("relevance"),
+    limit: int = Query(24, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+) -> SearchResponse:
+    s = get_settings()
+    t0 = time.perf_counter()
+    offset = min(offset, s.max_offset)
+    truncated = False
+
+    where: list[str] = []
+    params: list = []
+
+    if q:
+        # websearch_to_tsquery tolerates human input ("chicken -curry", quotes)
+        # without throwing the way to_tsquery does on stray punctuation.
+        where.append("r.search_doc @@ websearch_to_tsquery('english', %s)")
+        params.append(q)
+        rank = "ts_rank_cd(r.search_doc, websearch_to_tsquery('english', %s))"
+        rank_params = [q]
+    else:
+        rank = "0::real"
+        rank_params = []
+        if sort == "relevance":
+            sort = "popular"
+
+    if max_minutes is not None:
+        where.append("r.minutes IS NOT NULL AND r.minutes <= %s")
+        params.append(max_minutes)
+    if min_rating is not None:
+        where.append("r.avg_rating >= %s")
+        params.append(min_rating)
+    if max_ingredients is not None:
+        where.append("r.n_ingredients <= %s")
+        params.append(max_ingredients)
+    if source:
+        where.append("src.slug = %s")
+        params.append(source)
+    if s.public_only:
+        where.append("src.commercial_ok")
+
+    if tags:
+        # AND semantics: the recipe must carry every requested tag.
+        where.append("""
+            (SELECT count(DISTINCT t.name) FROM recipe_tag rt
+             JOIN tag t ON t.id = rt.tag_id
+             WHERE rt.recipe_id = r.id AND t.name = ANY(%s)) = %s
+        """)
+        params.extend([tags, len(tags)])
+
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    order_sql = SORTS.get(sort, SORTS["relevance"])
+
+    # Joins must precede WHERE, so build the FROM clause once and append the
+    # predicate to it rather than concatenating a pre-filtered base.
+    from_sql = (" FROM recipe r"
+                " JOIN source src ON src.id = r.source_id"
+                " LEFT JOIN nutrition n ON n.recipe_id = r.id")
+
+    with cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM recipe r"
+                    " JOIN source src ON src.id = r.source_id" + where_sql, params)
+        total = cur.fetchone()["n"]
+
+        sql = (
+            "SELECT r.id, r.title, r.description, r.minutes, r.n_ingredients, r.n_steps,"
+            " r.avg_rating, r.review_count, r.image_url, src.slug AS source,"
+            " n.calories, " + rank + " AS rank,"
+            " COALESCE((SELECT array_agg(t.name ORDER BY t.name)"
+            "           FROM recipe_tag rt JOIN tag t ON t.id = rt.tag_id"
+            "           WHERE rt.recipe_id = r.id), '{}') AS tags"
+            + from_sql + where_sql +
+            " ORDER BY " + order_sql + " LIMIT %s OFFSET %s"
+        )
+        # rank params come first (SELECT list), then WHERE, then paging.
+        cur.execute(sql, rank_params + params + [limit, offset])
+        rows = cur.fetchall()
+
+    took = int((time.perf_counter() - t0) * 1000)
+    return SearchResponse(
+        total=total,
+        limit=limit,
+        offset=offset,
+        took_ms=took,
+        truncated=truncated,
+        results=[RecipeCard(**{k: v for k, v in r.items() if k != "rank"}) for r in rows],
+    )

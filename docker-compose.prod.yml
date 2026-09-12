@@ -1,0 +1,63 @@
+# Production stack for an LXC container. Two services, ~700 MB RSS combined.
+#
+#   cp .env.example .env && edit
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Sizing is in DEPLOY-LXC.md. Defaults here assume 2 GB RAM / 2 vCPU.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-recipes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-recipes}
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    command: >
+      postgres
+      -c shared_buffers=${PG_SHARED_BUFFERS:-256MB}
+      -c effective_cache_size=${PG_CACHE_SIZE:-768MB}
+      -c work_mem=${PG_WORK_MEM:-16MB}
+      -c maintenance_work_mem=${PG_MAINT_MEM:-192MB}
+      -c max_connections=20
+      -c random_page_cost=1.1
+      -c max_wal_size=1GB
+      -c checkpoint_completion_target=0.9
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-recipes} -d ${POSTGRES_DB:-recipes}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: ${DB_MEM_LIMIT:-1200M}
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-recipes}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-recipes}
+      # Flip to true for a public instance: restricts every query to sources
+      # whose license permits commercial reuse.
+      PUBLIC_ONLY: ${PUBLIC_ONLY:-false}
+      POOL_MAX: ${POOL_MAX:-5}
+      WORKERS: ${WORKERS:-1}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEM_LIMIT:-400M}
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,39 @@
+# Development stack. For the LXC deployment see docker-compose.prod.yml.
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: recipes-db
+    environment:
+      POSTGRES_USER: recipes
+      POSTGRES_PASSWORD: recipes
+      POSTGRES_DB: recipes
+      # C collation makes text sorts and LIKE prefix scans measurably cheaper
+      # and we never rely on locale-aware ordering.
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Tuned for a ~2 GB LXC, not a workstation. maintenance_work_mem is the one
+    # that matters: it is what makes the post-load GIN index build fast.
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c effective_cache_size=768MB
+      -c work_mem=16MB
+      -c maintenance_work_mem=256MB
+      -c max_connections=20
+      -c random_page_cost=1.1
+      -c max_wal_size=2GB
+      -c checkpoint_completion_target=0.9
+      -c synchronous_commit=off
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recipes -d recipes"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:

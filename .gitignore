@@ -1,0 +1,10 @@
+data/raw/*
+!data/raw/.gitkeep
+.env
+__pycache__/
+*.py[cod]
+node_modules/
+web/dist/
+api/static/
+.venv/
+*.log
