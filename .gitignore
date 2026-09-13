@@ -8,3 +8,7 @@ web/dist/
 api/static/
 .venv/
 *.log
+
+# Seeded design canvas: a 2.5 MB build artifact. The .dc.html sources
+# and canvas.json in design/ are what is worth versioning.
+design/recipe-catalog-terminal.html
