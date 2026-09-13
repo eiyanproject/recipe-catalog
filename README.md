@@ -24,7 +24,16 @@ HTTP, and the whole corpus lives in your own Postgres.
 
 ## Install
 
-On a Docker host (see [DEPLOY-LXC.md](DEPLOY-LXC.md) for the container itself):
+On a Proxmox host, one command builds the container and everything in it:
+
+```bash
+./scripts/bootstrap-lxc.sh --ctid 115 --hostname cookcatalog   --ip 192.168.0.43/24 --gw 192.168.0.1 --yes
+```
+
+It prints its plan and creates nothing without `--yes`. Update it later from
+the host with `./scripts/update-lxc.sh --ctid 115 --snapshot --yes`.
+
+On any other Docker host:
 
 ```bash
 git clone https://github.com/eiyanproject/recipe-catalog /opt/recipe-catalog

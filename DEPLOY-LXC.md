@@ -28,49 +28,51 @@ afterwards and reclaim 644 MB.
 
 ## Create the container
 
-An **unprivileged** LXC is fine; Docker inside it needs nesting and keyctl.
+One command on the Proxmox host does the container, Docker, the clone and the
+install. It prints its plan and creates nothing until you add `--yes` — same
+convention as the homelab-monitoring scripts.
 
 ```bash
-pct create 210 local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst \
-  --hostname recipes --cores 2 --memory 2048 --swap 512 \
-  --rootfs local-lvm:12 --unprivileged 1 \
-  --features nesting=1,keyctl=1 \
-  --net0 name=eth0,bridge=vmbr0,ip=dhcp \
-  --onboot 1
-pct start 210
+git clone https://github.com/eiyanproject/recipe-catalog /srv/cookcatalog-src
+cd /srv/cookcatalog-src/scripts
+
+./bootstrap-lxc.sh --ctid 115 --hostname cookcatalog   --ip 192.168.0.43/24 --gw 192.168.0.1          # plan only
+./bootstrap-lxc.sh --ctid 115 --hostname cookcatalog   --ip 192.168.0.43/24 --gw 192.168.0.1 --yes    # apply
 ```
 
-Then inside (`pct enter 210`):
+Defaults: 2 cores, 2048 MB RAM, 512 MB swap, 16 GB on `local-lvm`, unprivileged
+with `nesting=1,keyctl=1`, `onboot=1`. Override any of them with `--cores`,
+`--memory`, `--disk`, `--storage`, `--bridge`, `--port`.
+
+It refuses a CTID already used **anywhere in the cluster** (not just on this
+node — `pct status` only sees local guests, so a plain check would let
+`pct create` fail confusingly later), and refuses to start if the target
+storage has less free space than `--disk`.
+
+`--slim` drops review prose on a small container. `--no-ingest` brings the
+stack up empty, so you can ingest later at a quieter time.
+
+Budget **about 90 minutes unattended** for a first run — ~63 min corpus ingest
+plus ~25 min USDA enrichment. The container is busy throughout.
+
+Doing it by hand instead:
 
 ```bash
-apt update && apt install -y ca-certificates curl git
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
-https://download.docker.com/linux/debian $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
-  > /etc/apt/sources.list.d/docker.list
-apt update && apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+pct create 115 local:vztmpl/debian-13-standard_13.0-1_amd64.tar.zst   --hostname cookcatalog --cores 2 --memory 2048 --swap 512   --rootfs local-lvm:16 --unprivileged 1   --features nesting=1,keyctl=1   --net0 name=eth0,bridge=vmbr0,ip=192.168.0.43/24,gw=192.168.0.1   --onboot 1
+pct start 115
 ```
 
-## Deploy
-
-```bash
-git clone https://github.com/eiyanproject/recipe-catalog /opt/recipe-catalog
-cd /opt/recipe-catalog
-./scripts/install.sh          # add --slim on a 1 GB container
-```
-
-`install.sh` checks Docker, disk and RAM, generates a random
-`POSTGRES_PASSWORD` into `.env` (mode 600), builds, downloads the corpus,
-ingests, enriches, deletes the raw CSVs and starts the stack. It is
-idempotent: re-running skips the ingest when the database already holds
-recipes, so it doubles as a repair command. Force a reload with `--reingest`.
-
-Budget **about 90 minutes unattended** for a first run — ~63 min ingest plus
-~25 min USDA enrichment. The box is busy throughout.
+Then install Docker inside it and run `./scripts/install.sh`.
 
 ## Updating
+
+From the Proxmox host, with an optional rollback point:
+
+```bash
+./update-lxc.sh --ctid 115 --snapshot --yes
+```
+
+Or inside the container:
 
 ```bash
 ./scripts/update.sh              # pull, rebuild, re-apply migrations, restart
