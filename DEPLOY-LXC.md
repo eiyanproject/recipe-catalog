@@ -56,41 +56,32 @@ apt update && apt install -y docker-ce docker-ce-cli containerd.io docker-compos
 ## Deploy
 
 ```bash
-git clone <your-remote> /opt/recipe-catalog && cd /opt/recipe-catalog
-cp .env.example .env
-# set POSTGRES_PASSWORD, and PUBLIC_ONLY=true if this is internet-facing
-docker compose -f docker-compose.prod.yml up -d --build
+git clone https://github.com/eiyanproject/recipe-catalog /opt/recipe-catalog
+cd /opt/recipe-catalog
+./scripts/install.sh          # add --slim on a 1 GB container
 ```
 
-## Ingest on the box
+`install.sh` checks Docker, disk and RAM, generates a random
+`POSTGRES_PASSWORD` into `.env` (mode 600), builds, downloads the corpus,
+ingests, enriches, deletes the raw CSVs and starts the stack. It is
+idempotent: re-running skips the ingest when the database already holds
+recipes, so it doubles as a repair command. Force a reload with `--reingest`.
+
+Budget **about 90 minutes unattended** for a first run — ~63 min ingest plus
+~25 min USDA enrichment. The box is busy throughout.
+
+## Updating
 
 ```bash
-mkdir -p data/raw && cd data/raw
-curl -L -o food-com.zip \
-  "https://www.kaggle.com/api/v1/datasets/download/shuyangli94/food-com-recipes-and-user-interactions"
-unzip -o food-com.zip RAW_recipes.csv RAW_interactions.csv && rm food-com.zip
-cd ../..
-
-docker compose -f docker-compose.prod.yml run --rm \
-  -v "$PWD/data:/data" \
-  -e DATABASE_URL="postgresql://recipes:$POSTGRES_PASSWORD@db:5432/recipes" \
-  app python ingest/load.py --source foodcom --root /data/raw --skip-review-text
-
-docker compose -f docker-compose.prod.yml run --rm \
-  -e DATABASE_URL="postgresql://recipes:$POSTGRES_PASSWORD@db:5432/recipes" \
-  app python ingest/enrich_nutrition.py
-
-rm -f data/raw/*.csv
+./scripts/update.sh              # pull, rebuild, re-apply migrations, restart
+./scripts/update.sh --tokens     # + rebuild the pantry word index (~4 min)
+./scripts/update.sh --enrich     # + re-run USDA matching (~25 min)
+./scripts/update.sh --no-pull    # rebuild the working tree as-is
 ```
 
-Measured ingest: **63 minutes** end to end, peaking around 700 MB RSS for the
-Python process (the external_id → id map plus COPY buffers). The two slowest
-stages are the tag resolution (~16 min, a DISTINCT over 4.1M staged rows) and
-the weighted `search_doc` build (~8 min). Raising `PG_WORK_MEM` for the load
-helps the first; the loader already raises it per-statement.
-
-On a 1 GB container, run the ingest with the app container stopped, or ingest
-from your workstation against the exposed port.
+The corpus is never touched by `update.sh`. Migrations are
+`CREATE ... IF NOT EXISTS`, so re-applying them is a no-op on a current schema
+and picks up anything new. It refuses to pull over a dirty working tree.
 
 ## Postgres tuning by profile
 
