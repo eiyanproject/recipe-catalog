@@ -67,7 +67,8 @@ done
 # Migrations are CREATE ... IF NOT EXISTS, so re-applying them is a no-op on an
 # up-to-date schema and adds anything new without touching the loaded corpus.
 say "Applying migrations"
-$COMPOSE run --rm -e DATABASE_URL="$DSN" app python - <<'PY'
+# -T: without it compose allocates a TTY and the heredoc never reaches python.
+$COMPOSE run --rm -T -e DATABASE_URL="$DSN" app python - <<'PY'
 import os, glob, psycopg
 mig = sorted(glob.glob("ingest/migrations/*.sql"))
 with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
