@@ -1,21 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import Card from "../components/Card";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { IconSearch } from "../components/Icons";
+import TopBar from "../components/TopBar";
 import { api, type Facets, type SearchResponse } from "../lib/api";
+import type { Theme } from "../lib/theme";
 
-const SORTS = [
+const SORTS: [string, string][] = [
   ["relevance", "Best match"],
-  ["rating", "Highest rated"],
+  ["rating", "Top rated"],
   ["popular", "Most reviewed"],
   ["quickest", "Quickest"],
-  ["fewest_ingredients", "Fewest ingredients"],
-  ["newest", "Newest"],
 ];
 
 const PAGE = 24;
 
-export default function SearchPage() {
+function humanTime(min: number | null): string {
+  if (min == null) return "—";
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+export default function SearchPage({
+  theme,
+  onTheme,
+}: {
+  theme: Theme;
+  onTheme: () => void;
+}) {
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   const [facets, setFacets] = useState<Facets | null>(null);
   const [data, setData] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,7 +42,6 @@ export default function SearchPage() {
   const maxMinutes = params.get("max_minutes") ?? "";
   const tags = params.getAll("tag");
 
-  // Local mirror so typing stays responsive while the URL debounces behind it.
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
 
@@ -58,7 +72,7 @@ export default function SearchPage() {
   }, [text, q, patch]);
 
   useEffect(() => {
-    let cancelled = false;
+    let dead = false;
     setLoading(true);
     setError(null);
     api
@@ -70,157 +84,265 @@ export default function SearchPage() {
         tags: tags.length ? tags : undefined,
         max_minutes: maxMinutes || undefined,
       })
-      .then((r) => !cancelled && setData(r))
-      .catch((e) => !cancelled && setError(String(e.message ?? e)))
-      .finally(() => !cancelled && setLoading(false));
+      .then((r) => !dead && setData(r))
+      .catch((e) => !dead && setError(String(e.message ?? e)))
+      .finally(() => !dead && setLoading(false));
     return () => {
-      cancelled = true;
+      dead = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, sort, offset, maxMinutes, params.toString()]);
+  }, [params.toString()]);
 
-  const toggleTag = (t: string) => {
-    const next = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
-    patch({ tag: next });
-  };
+  const toggleTag = (t: string) =>
+    patch({ tag: tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t] });
 
   const page = Math.floor(offset / PAGE) + 1;
   const pages = data ? Math.max(1, Math.ceil(Math.min(data.total, 10000) / PAGE)) : 1;
 
+  const kpis = facets
+    ? [
+        ["Recipes", facets.total_recipes],
+        ["Ingredients", facets.total_ingredients],
+        ["Reviews", facets.total_reviews],
+        ["Tags", facets.total_tags],
+      ]
+    : [];
+
   return (
-    <div className="cols">
-      <aside className="side">
-        {facets && (
-          <>
-            <FacetGroup
-              title="Cuisine"
-              items={facets.cuisines}
-              active={tags}
-              onToggle={toggleTag}
-            />
-            <FacetGroup
-              title="Course"
-              items={facets.courses}
-              active={tags}
-              onToggle={toggleTag}
-            />
-            <FacetGroup
-              title="Attributes"
-              items={facets.tags}
-              active={tags}
-              onToggle={toggleTag}
-            />
-            <div className="facet">
-              <h3>Max time</h3>
-              <select
-                className="field"
-                value={maxMinutes}
-                onChange={(e) => patch({ max_minutes: e.target.value || null })}
-              >
-                <option value="">Any</option>
-                <option value="15">15 min</option>
-                <option value="30">30 min</option>
-                <option value="60">1 hour</option>
-                <option value="120">2 hours</option>
-              </select>
-            </div>
-          </>
-        )}
-      </aside>
+    <>
+      <TopBar
+        theme={theme}
+        onTheme={onTheme}
+        status={["INDEX ONLINE", "POSTGRES 16"]}
+        live
+      >
+        <div className="pill">
+          <IconSearch s={16} />
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Search titles, ingredients, cuisines"
+            aria-label="Search recipes"
+            autoFocus
+          />
+          <span className="kbd">/</span>
+        </div>
+      </TopBar>
 
-      <section>
-        <input
-          className="field"
-          style={{ marginBottom: 16, fontSize: 16, padding: "13px 16px" }}
-          placeholder="Search recipes, ingredients, cuisines…"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          autoFocus
-        />
-
-        <div className="bar">
-          <div className="count">
-            {loading
-              ? "Searching…"
-              : data
-                ? `${data.total.toLocaleString()} recipes · ${data.took_ms} ms`
-                : ""}
+      <div className="content">
+        <div className="headrow">
+          <div>
+            <h1>Browse the index</h1>
+            <p className="sub">Every recipe local. No query leaves this machine.</p>
           </div>
-          <select
-            className="field"
-            style={{ width: "auto" }}
-            value={sort}
-            onChange={(e) => patch({ sort: e.target.value })}
-          >
+          <div className="seg">
             {SORTS.map(([v, l]) => (
-              <option key={v} value={v}>
+              <button
+                key={v}
+                className={sort === v ? "on" : ""}
+                onClick={() => patch({ sort: v })}
+              >
                 {l}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
         </div>
 
-        {tags.length > 0 && (
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 15 }}>
-            {tags.map((t) => (
-              <span className="tok" key={t}>
-                {t.replace(/-/g, " ")}
-                <button onClick={() => toggleTag(t)} aria-label={`Remove ${t}`}>
-                  ×
-                </button>
+        {kpis.length > 0 && (
+          <div className="kpis">
+            {kpis.map(([label, n]) => (
+              <div className="kpi" key={label as string}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <span className="lbl">{label}</span>
+                  <span className="tick">
+                    {[5, 9, 6, 13].map((h, i) => (
+                      <i key={i} style={{ height: h }} />
+                    ))}
+                  </span>
+                </div>
+                <span className="n">{(n as number).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="body">
+          <section className="panel">
+            <div className="phead">
+              <div>
+                <h2>Results</h2>
+                <span className="lbl">
+                  {loading
+                    ? "searching…"
+                    : data
+                      ? `${data.total.toLocaleString()} matched · ${data.took_ms} ms${
+                          data.truncated ? " · ranked on top 2,000" : ""
+                        }`
+                      : ""}
+                </span>
+              </div>
+              <span className="lbl">
+                page {page.toLocaleString()} / {pages.toLocaleString()}
               </span>
-            ))}
-          </div>
-        )}
+            </div>
 
-        {error && <div className="banner">Could not load results: {error}</div>}
+            <div className="rowhead">
+              <span className="lbl">Recipe</span>
+              <span className="lbl">Rating</span>
+              <span className="lbl">Time</span>
+              <span className="lbl">Ing</span>
+              <span className="lbl right">Kcal</span>
+            </div>
 
-        {loading ? (
-          <div className="grid">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <div className="skel" key={i} />
-            ))}
-          </div>
-        ) : data && data.results.length > 0 ? (
-          <div className="grid">
-            {data.results.map((r) => (
-              <Card key={r.id} r={r} />
-            ))}
-          </div>
-        ) : (
-          <div className="empty">
-            <h2>Nothing matched</h2>
-            <p>Try fewer filters, or a broader search term.</p>
-          </div>
-        )}
+            {error && <div className="banner">Could not load results: {error}</div>}
 
-        {data && data.total > PAGE && (
-          <div className="pager">
-            <button
-              className="btn"
-              disabled={offset === 0}
-              onClick={() => patch({ offset: String(Math.max(0, offset - PAGE)) }, true)}
-            >
-              ← Previous
-            </button>
-            <span className="count">
-              Page {page} of {pages.toLocaleString()}
-            </span>
-            <button
-              className="btn"
-              disabled={page >= pages}
-              onClick={() => patch({ offset: String(offset + PAGE) }, true)}
-            >
-              Next →
-            </button>
-          </div>
-        )}
-      </section>
-    </div>
+            {loading ? (
+              <div style={{ padding: 18, display: "grid", gap: 10 }}>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div className="skel" key={i} style={{ height: 52 }} />
+                ))}
+              </div>
+            ) : data && data.results.length > 0 ? (
+              data.results.map((r) => (
+                <div
+                  className="row"
+                  key={r.id}
+                  onClick={() => nav(`/recipe/${r.id}`)}
+                  role="link"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === "Enter" && nav(`/recipe/${r.id}`)}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <p className="rt">{r.title}</p>
+                    {r.description && <p className="rd">{r.description}</p>}
+                  </div>
+                  <div className="hide-sm">
+                    {r.avg_rating != null ? (
+                      <>
+                        <span className="num">{r.avg_rating.toFixed(1)}</span>{" "}
+                        <span className="num" style={{ color: "var(--dim)", fontSize: 11 }}>
+                          ({r.review_count.toLocaleString()})
+                        </span>
+                        <span className="meter">
+                          <i style={{ width: `${(r.avg_rating / 5) * 100}%` }} />
+                        </span>
+                      </>
+                    ) : (
+                      <span className="num" style={{ color: "var(--dim)" }}>—</span>
+                    )}
+                  </div>
+                  <span className="num">{humanTime(r.minutes)}</span>
+                  <span className="num hide-sm">{r.n_ingredients ?? "—"}</span>
+                  <span className="num right hide-sm">
+                    {r.calories != null ? Math.round(r.calories) : "—"}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="empty">
+                <h2>Nothing matched</h2>
+                <p>Try fewer filters, or a broader term.</p>
+              </div>
+            )}
+
+            {data && data.total > PAGE && (
+              <div className="pager">
+                <button
+                  className="btn"
+                  disabled={offset === 0}
+                  onClick={() =>
+                    patch({ offset: String(Math.max(0, offset - PAGE)) }, true)
+                  }
+                >
+                  ← Prev
+                </button>
+                <span className="lbl">
+                  {page.toLocaleString()} / {pages.toLocaleString()}
+                </span>
+                <button
+                  className="btn"
+                  disabled={page >= pages}
+                  onClick={() => patch({ offset: String(offset + PAGE) }, true)}
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </section>
+
+          <aside className="panel">
+            <div className="phead">
+              <h2>Filters</h2>
+              <span className="lbl">{tags.length} on</span>
+            </div>
+
+            {facets && (
+              <>
+                <FacetList
+                  title="Cuisine"
+                  items={facets.cuisines}
+                  active={tags}
+                  onToggle={toggleTag}
+                />
+                <FacetList
+                  title="Course"
+                  items={facets.courses}
+                  active={tags}
+                  onToggle={toggleTag}
+                />
+                <div className="fgroup">
+                  <div className="lbl" style={{ marginBottom: 9 }}>
+                    Attributes
+                  </div>
+                  <div className="chips">
+                    {facets.tags.slice(0, 12).map((t) => (
+                      <button
+                        key={t.value}
+                        className={"chip" + (tags.includes(t.value) ? " on" : "")}
+                        onClick={() => toggleTag(t.value)}
+                      >
+                        {t.value.replace(/-/g, " ")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="fgroup">
+                  <div className="lbl" style={{ marginBottom: 9 }}>
+                    Max time
+                  </div>
+                  <div className="seg">
+                    {[
+                      ["", "Any"],
+                      ["15", "15m"],
+                      ["30", "30m"],
+                      ["60", "1h"],
+                    ].map(([v, l]) => (
+                      <button
+                        key={l}
+                        className={maxMinutes === v ? "on" : ""}
+                        onClick={() => patch({ max_minutes: v || null })}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      </div>
+    </>
   );
 }
 
-function FacetGroup({
+function FacetList({
   title,
   items,
   active,
@@ -233,22 +355,22 @@ function FacetGroup({
 }) {
   if (!items.length) return null;
   return (
-    <div className="facet">
-      <h3>{title}</h3>
-      <div className="facet-list">
-        {items.map((it) => (
-          <label className="chk" key={it.value}>
-            <input
-              type="checkbox"
-              checked={active.includes(it.value)}
-              onChange={() => onToggle(it.value)}
-            />
-            <span style={{ textTransform: "capitalize" }}>
-              {it.value.replace(/-/g, " ")}
-            </span>
-            <span className="n">{it.count.toLocaleString()}</span>
-          </label>
-        ))}
+    <div className="fgroup">
+      <div className="lbl" style={{ marginBottom: 8 }}>
+        {title}
+      </div>
+      <div className="flist">
+        {items.map((it) => {
+          const on = active.includes(it.value);
+          return (
+            <label className={"frow" + (on ? " on" : "")} key={it.value}>
+              <input type="checkbox" checked={on} onChange={() => onToggle(it.value)} />
+              <span className="box" />
+              <span className="fname">{it.value.replace(/-/g, " ")}</span>
+              <span className="fn">{it.count.toLocaleString()}</span>
+            </label>
+          );
+        })}
       </div>
     </div>
   );

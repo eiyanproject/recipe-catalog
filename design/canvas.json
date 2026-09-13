@@ -1,0 +1,24 @@
+{
+  "artboards": [
+    { "file": "Main.dc.html", "x": 0, "y": 0, "w": 1440, "h": 920, "title": "Browse — dark", "is_interactive": true },
+    { "file": "Pantry.dc.html", "x": 1560, "y": 0, "w": 1440, "h": 920, "title": "Pantry — dark", "is_interactive": true },
+    { "file": "Recipe.dc.html", "x": 0, "y": 1100, "w": 1440, "h": 1180, "title": "Recipe — light", "is_interactive": true }
+  ],
+  "annotations": [
+    {
+      "id": "direction",
+      "x": 1560,
+      "y": 1100,
+      "w": 420,
+      "text": "Direction: culinary data terminal.\n\nCyan #35E0D0 is the one dominant accent. Magenta #FF5FA2 is reserved for pantry mode only; amber #FFB454 only for rating meters. Beveled clip-path corners appear on exactly three things — KPI tiles, the active rail item, pantry tokens — so the look reads machined rather than uniformly rounded.\n\nType: Chakra Petch for UI, IBM Plex Mono for every figure (tabular)."
+    },
+    {
+      "id": "themes",
+      "x": 2020,
+      "y": 1100,
+      "w": 400,
+      "text": "The theme switch works — toggle it in the rail (bottom icon) or the top-right button on any artboard.\n\nRecipe opens in light on purpose, so both themes are visible without leaving the canvas. Light is a daylight-terminal palette, not an inverted dark one: the accents are re-darkened (#00807a, #c42a72, #a96a00) to hold contrast on paper.\n\nEvery number here is real, read from the loaded corpus."
+    }
+  ],
+  "launch": { "view": "canvas" }
+}

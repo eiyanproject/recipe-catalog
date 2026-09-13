@@ -1,0 +1,316 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #35E0D0; text-decoration: none; }
+    a:hover { color: #7af0e5; }
+
+    .app {
+      display: flex; width: 1440px; min-height: 920px;
+      font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg); color: var(--fg);
+    }
+    .app[data-theme="dark"] {
+      --bg: #080c12; --surf: #0f151e; --surf2: #141c27; --line: #1f2b3a;
+      --fg: #dce6f0; --mut: #74879c; --dim: #48586b;
+      --cy: #35e0d0; --mg: #ff5fa2; --am: #ffb454;
+      --cyw: rgba(53,224,208,.13); --cyl: rgba(53,224,208,.32);
+      --mgw: rgba(255,95,162,.13); --mgl: rgba(255,95,162,.34);
+      --grid: rgba(53,224,208,.045);
+    }
+    .app[data-theme="light"] {
+      --bg: #e9edf1; --surf: #ffffff; --surf2: #f2f5f8; --line: #d3dbe3;
+      --fg: #0c141e; --mut: #57677a; --dim: #8496a8;
+      --cy: #00807a; --mg: #c42a72; --am: #a96a00;
+      --cyw: rgba(0,128,122,.09); --cyl: rgba(0,128,122,.28);
+      --mgw: rgba(196,42,114,.08); --mgl: rgba(196,42,114,.3);
+      --grid: rgba(0,128,122,.04);
+    }
+
+    .lbl {
+      font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px;
+      font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--dim);
+    }
+    .num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    .rail {
+      width: 64px; flex: none; border-right: 1px solid var(--line); background: var(--surf);
+      display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0;
+    }
+    .mark {
+      width: 34px; height: 34px; display: grid; place-items: center;
+      background: var(--cy); color: var(--bg); margin-bottom: 14px;
+      clip-path: polygon(0 0, 100% 0, 100% 74%, 74% 100%, 0 100%);
+    }
+    .nav {
+      width: 40px; height: 40px; display: grid; place-items: center; color: var(--mut);
+      border: 1px solid transparent; cursor: pointer; background: transparent;
+    }
+    .nav:hover { color: var(--fg); border-color: var(--line); }
+    .nav.on {
+      color: var(--mg); background: var(--mgw); border-color: var(--mgl);
+      clip-path: polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%);
+    }
+    .spacer { flex: 1; }
+
+    .col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .top {
+      height: 64px; flex: none; border-bottom: 1px solid var(--line); background: var(--surf);
+      display: flex; align-items: center; gap: 18px; padding: 0 22px;
+    }
+    .pill {
+      flex: 1; max-width: 620px; height: 38px; display: flex; align-items: center; gap: 10px;
+      padding: 0 12px; border: 1px solid var(--line); background: var(--surf2); color: var(--mut);
+    }
+    .kbd {
+      margin-left: auto; font-family: "IBM Plex Mono", monospace; font-size: 10px;
+      border: 1px solid var(--line); padding: 2px 6px; color: var(--dim);
+    }
+    .stat {
+      display: flex; align-items: center; gap: 8px; margin-left: auto;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mut);
+    }
+    .dot { width: 6px; height: 6px; background: var(--mg); border-radius: 50%; }
+    .tog {
+      display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px;
+      border: 1px solid var(--line); background: var(--surf2); color: var(--fg); cursor: pointer;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .tog:hover { border-color: var(--cyl); color: var(--cy); }
+
+    .content {
+      flex: 1; padding: 28px 26px 30px; display: flex; flex-direction: column; gap: 20px;
+      background: repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 4px), var(--bg);
+    }
+    h1 { margin: 0; font-size: 27px; font-weight: 600; letter-spacing: -.01em; }
+    .sub { margin: 6px 0 0; font-size: 13px; color: var(--mut); max-width: 640px; line-height: 1.5; }
+
+    .tagbox {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 12px;
+      border: 1px solid var(--mgl); background: var(--surf); min-height: 56px;
+    }
+    .tok {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+      background: var(--mgw); border: 1px solid var(--mgl); color: var(--mg);
+      font-size: 13px; font-weight: 500;
+      clip-path: polygon(0 0, 100% 0, 100% 62%, calc(100% - 9px) 100%, 0 100%);
+    }
+    .tok b { font-weight: 500; }
+    .tok svg { opacity: .7; }
+    .ghost { color: var(--dim); font-size: 13px; padding-left: 4px; }
+
+    .ctl { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .seg { display: flex; border: 1px solid var(--line); background: var(--surf); }
+    .seg button {
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .07em;
+      text-transform: uppercase; padding: 9px 14px; border: 0; background: transparent;
+      color: var(--mut); cursor: pointer; border-right: 1px solid var(--line);
+    }
+    .seg button:last-child { border-right: 0; }
+    .seg button:hover { color: var(--fg); }
+    .seg button.on { background: var(--mgw); color: var(--mg); }
+
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .card {
+      background: var(--surf); border: 1px solid var(--line); padding: 15px 16px 14px;
+      display: flex; flex-direction: column; gap: 10px; cursor: pointer;
+    }
+    .card:hover { border-color: var(--cyl); }
+    .card.done { border-color: var(--mgl); }
+    .ct { margin: 0; font-size: 14.5px; font-weight: 600; line-height: 1.3; text-transform: capitalize; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+      font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: .1em;
+      text-transform: uppercase; padding: 4px 8px;
+    }
+    .badge.ok { background: var(--mgw); color: var(--mg); border: 1px solid var(--mgl); }
+    .badge.gap { background: var(--surf2); color: var(--am); border: 1px solid var(--line); }
+    .need { margin: 0; font-size: 12px; color: var(--mut); line-height: 1.45; }
+    .need b { color: var(--am); font-weight: 500; }
+    .bar { display: flex; gap: 3px; }
+    .bar i { flex: 1; height: 3px; background: var(--line); }
+    .bar i.f { background: var(--mg); }
+    .meta {
+      display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 4px;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mut);
+      font-variant-numeric: tabular-nums; border-top: 1px solid var(--line);
+    }
+    .meta span:first-child { color: var(--am); }
+  </style>
+</helmet>
+
+<div class="app" data-theme="{{theme}}">
+
+  <aside class="rail">
+    <div class="mark">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.4 9a2 2 0 0 1-2 1.7H7.4a2 2 0 0 1-2-1.7L4 10Z"></path><path d="M8.5 10V7a3.5 3.5 0 0 1 7 0v3"></path></svg>
+    </div>
+    <button class="nav" title="Search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+    </button>
+    <button class="nav on" title="Pantry">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.6 10.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8L3 9Z"></path><path d="M8 9V6.5a4 4 0 0 1 8 0V9"></path></svg>
+    </button>
+    <button class="nav" title="Sources">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"></path><path d="M3 12l9 5 9-5"></path><path d="M3 16.5l9 5 9-5"></path></svg>
+    </button>
+    <div class="spacer"></div>
+    <button class="nav" title="Toggle theme" onClick="{{toggleTheme}}">
+      <sc-if value="{{isDark}}" hint-placeholder-val="{{ true }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path></svg>
+      </sc-if>
+      <sc-if value="{{isLight}}" hint-placeholder-val="{{ false }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"></path></svg>
+      </sc-if>
+    </button>
+  </aside>
+
+  <div class="col">
+
+    <header class="top">
+      <div class="pill">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+        <span style="font-size: 13px;">Search titles, ingredients, cuisines</span>
+        <span class="kbd">/</span>
+      </div>
+      <div class="stat">
+        <span class="dot"></span>
+        <span>PANTRY MODE</span>
+        <span style="color: var(--dim);">·</span>
+        <span>3,540,853 TOKENS</span>
+      </div>
+      <button class="tog" onClick="{{toggleTheme}}">{{themeLabel}}</button>
+    </header>
+
+    <div class="content">
+
+      <div>
+        <h1>What can I cook tonight?</h1>
+        <p class="sub">List what you have. Results rank by how few extra items you would need to buy. Staples — salt, water, oil — are assumed and ignored.</p>
+      </div>
+
+      <div class="tagbox">
+        <sc-for list="{{tokens}}" as="t" hint-placeholder-count="3">
+          <span class="tok">
+            <b>{{t.name}}</b>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </span>
+        </sc-for>
+        <span class="ghost">Add another…</span>
+      </div>
+
+      <div class="ctl">
+        <span class="lbl">Willing to buy</span>
+        <div class="seg">
+          <sc-for list="{{budgets}}" as="b" hint-placeholder-count="4">
+            <button class="{{b.cls}}" onClick="{{b.pick}}">{{b.label}}</button>
+          </sc-for>
+        </div>
+        <span class="lbl" style="margin-left: auto;">{{count}} matches · 830 ms</span>
+      </div>
+
+      <div class="grid">
+        <sc-for list="{{cards}}" as="c" hint-placeholder-count="8">
+          <article class="card {{c.cls}}">
+            <p class="ct">{{c.title}}</p>
+            <span class="badge {{c.badgeCls}}">{{c.badge}}</span>
+            <span class="bar">
+              <sc-for list="{{c.bars}}" as="b" hint-placeholder-count="5">
+                <i class="{{b.cls}}"></i>
+              </sc-for>
+            </span>
+            <sc-if value="{{c.hasNeed}}" hint-placeholder-val="{{ false }}">
+              <p class="need">Need: <b>{{c.need}}</b></p>
+            </sc-if>
+            <div class="meta">
+              <span>{{c.rating}}</span>
+              <span>{{c.time}}</span>
+              <span>{{c.ing}} ing</span>
+              <span style="margin-left: auto;">{{c.kcal}}</span>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark","section":"Theme"},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { theme: null, budget: 1 };
+  }
+
+  renderVals() {
+    const theme = this.state.theme ?? this.props.theme ?? "dark";
+    const budget = this.state.budget;
+
+    const data = [
+      { title: "Crock Pot Shredded Chicken Sandwiches", missing: 0, matched: 4, ing: 4, rating: 4.5, min: 125, kcal: 792, need: "" },
+      { title: "Cup A Rice", missing: 0, matched: 3, ing: 3, rating: 4.8, min: 6, kcal: 121, need: "" },
+      { title: "Simple Crock Pot Chicken", missing: 0, matched: 3, ing: 3, rating: 4.2, min: 9, kcal: 331, need: "" },
+      { title: "1.5 Quart Crock Pot Risotto", missing: 0, matched: 3, ing: 3, rating: 4.0, min: 125, kcal: 250, need: "" },
+      { title: "Busy Day Chicken", missing: 0, matched: 3, ing: 3, rating: 4.0, min: 70, kcal: 341, need: "" },
+      { title: "Fluffy White Rice", missing: 0, matched: 2, ing: 2, rating: 5.0, min: 21, kcal: 461, need: "" },
+      { title: "Quick And Easy Chicken Vegetable Soup", missing: 1, matched: 4, ing: 5, rating: 5.0, min: 15, kcal: 270, need: "vegetable" },
+      { title: "Chicken Pot Pie Stuffing Topping", missing: 1, matched: 4, ing: 5, rating: 4.7, min: 105, kcal: 566, need: "mixed vegetable" }
+    ];
+
+    const shown = data.filter((d) => d.missing <= budget);
+    const fmtTime = (m) => m < 60 ? m + " min" : Math.floor(m / 60) + "h " + (m % 60) + "m";
+
+    const budgetDefs = [
+      { id: 0, label: "Nothing extra" },
+      { id: 1, label: "1 item" },
+      { id: 2, label: "2 items" },
+      { id: 3, label: "3 items" }
+    ];
+
+    return {
+      theme,
+      isDark: theme === "dark",
+      isLight: theme !== "dark",
+      themeLabel: theme === "dark" ? "Dark" : "Light",
+      toggleTheme: () => this.setState({ theme: theme === "dark" ? "light" : "dark" }),
+
+      tokens: [{ name: "chicken" }, { name: "rice" }, { name: "onion" }],
+
+      budgets: budgetDefs.map((b) => ({
+        label: b.label,
+        cls: budget === b.id ? "on" : "",
+        pick: () => this.setState({ budget: b.id })
+      })),
+
+      count: String(shown.length),
+
+      cards: shown.map((d) => ({
+        title: d.title,
+        cls: d.missing === 0 ? "done" : "",
+        badge: d.missing === 0 ? "You have everything" : d.missing + " more item",
+        badgeCls: d.missing === 0 ? "ok" : "gap",
+        hasNeed: d.missing > 0,
+        need: d.need,
+        bars: Array.from({ length: d.ing }, (_, i) => ({ cls: i < d.matched ? "f" : "" })),
+        rating: d.rating.toFixed(1),
+        time: fmtTime(d.min),
+        ing: String(d.ing),
+        kcal: d.kcal + " kcal"
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

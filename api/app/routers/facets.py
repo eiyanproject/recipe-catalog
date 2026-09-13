@@ -75,9 +75,19 @@ def _facets(public_only: bool) -> FacetsResponse:
         cur.execute("SELECT count(*) AS n FROM recipe r" + pub)
         total = cur.fetchone()["n"]
 
+        # Exact, not estimates: these are headline figures. The cost is paid
+        # once per process because the whole response is memoised.
+        cur.execute("SELECT count(*) AS n FROM ingredient")
+        n_ing = cur.fetchone()["n"]
+        cur.execute("SELECT count(*) AS n FROM review")
+        n_rev = cur.fetchone()["n"]
+        cur.execute("SELECT count(*) AS n FROM tag")
+        n_tag = cur.fetchone()["n"]
+
     return FacetsResponse(
         tags=tags, cuisines=cuisines, courses=courses,
         sources=sources, total_recipes=total,
+        total_ingredients=n_ing, total_reviews=n_rev, total_tags=n_tag,
     )
 
 

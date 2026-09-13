@@ -1,0 +1,428 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #35E0D0; text-decoration: none; }
+    a:hover { color: #7af0e5; }
+
+    .app {
+      display: flex;
+      width: 1440px;
+      min-height: 920px;
+      font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    .app[data-theme="dark"] {
+      --bg: #080c12; --surf: #0f151e; --surf2: #141c27; --line: #1f2b3a;
+      --fg: #dce6f0; --mut: #74879c; --dim: #48586b;
+      --cy: #35e0d0; --mg: #ff5fa2; --am: #ffb454;
+      --cyw: rgba(53,224,208,.13); --cyl: rgba(53,224,208,.32);
+      --grid: rgba(53,224,208,.045);
+    }
+    .app[data-theme="light"] {
+      --bg: #e9edf1; --surf: #ffffff; --surf2: #f2f5f8; --line: #d3dbe3;
+      --fg: #0c141e; --mut: #57677a; --dim: #8496a8;
+      --cy: #00807a; --mg: #c42a72; --am: #a96a00;
+      --cyw: rgba(0,128,122,.09); --cyl: rgba(0,128,122,.28);
+      --grid: rgba(0,128,122,.04);
+    }
+
+    .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .lbl {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 10px; font-weight: 500; letter-spacing: .16em;
+      text-transform: uppercase; color: var(--dim);
+    }
+
+    /* --- icon rail --- */
+    .rail {
+      width: 64px; flex: none; border-right: 1px solid var(--line);
+      background: var(--surf); display: flex; flex-direction: column;
+      align-items: center; gap: 6px; padding: 16px 0;
+    }
+    .mark {
+      width: 34px; height: 34px; display: grid; place-items: center;
+      background: var(--cy); color: var(--bg); margin-bottom: 14px;
+      clip-path: polygon(0 0, 100% 0, 100% 74%, 74% 100%, 0 100%);
+    }
+    .nav {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      color: var(--mut); border: 1px solid transparent; cursor: pointer;
+      background: transparent;
+    }
+    .nav:hover { color: var(--fg); border-color: var(--line); }
+    .nav.on {
+      color: var(--cy); background: var(--cyw); border-color: var(--cyl);
+      clip-path: polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%);
+    }
+    .spacer { flex: 1; }
+
+    /* --- top bar --- */
+    .col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .top {
+      height: 64px; flex: none; border-bottom: 1px solid var(--line);
+      background: var(--surf); display: flex; align-items: center;
+      gap: 18px; padding: 0 22px;
+    }
+    .pill {
+      flex: 1; max-width: 620px; height: 38px; display: flex; align-items: center;
+      gap: 10px; padding: 0 12px; border: 1px solid var(--line);
+      background: var(--surf2); color: var(--mut);
+    }
+    .pill:focus-within { border-color: var(--cyl); }
+    .kbd {
+      margin-left: auto; font-family: "IBM Plex Mono", monospace; font-size: 10px;
+      border: 1px solid var(--line); padding: 2px 6px; color: var(--dim);
+    }
+    .stat {
+      display: flex; align-items: center; gap: 8px; margin-left: auto;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mut);
+    }
+    .dot { width: 6px; height: 6px; background: var(--mg); border-radius: 50%; }
+    .tog {
+      display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px;
+      border: 1px solid var(--line); background: var(--surf2); color: var(--fg);
+      cursor: pointer; font-family: "IBM Plex Mono", monospace; font-size: 11px;
+      letter-spacing: .08em; text-transform: uppercase;
+    }
+    .tog:hover { border-color: var(--cyl); color: var(--cy); }
+
+    /* --- content --- */
+    .content {
+      flex: 1; padding: 26px 26px 30px; display: flex; flex-direction: column; gap: 22px;
+      background:
+        repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 4px),
+        var(--bg);
+    }
+    .headrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+    h1 { margin: 0; font-size: 27px; font-weight: 600; letter-spacing: -.01em; }
+    .sub { margin: 5px 0 0; font-size: 13px; color: var(--mut); }
+
+    .seg { display: flex; border: 1px solid var(--line); background: var(--surf); }
+    .seg button {
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .07em;
+      text-transform: uppercase; padding: 9px 15px; border: 0; background: transparent;
+      color: var(--mut); cursor: pointer; border-right: 1px solid var(--line);
+    }
+    .seg button:last-child { border-right: 0; }
+    .seg button:hover { color: var(--fg); }
+    .seg button.on { background: var(--cyw); color: var(--cy); }
+
+    /* --- KPI strip --- */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .kpi {
+      background: var(--surf); border: 1px solid var(--line); padding: 15px 17px 14px;
+      display: flex; flex-direction: column; gap: 7px;
+      clip-path: polygon(0 0, 100% 0, 100% 72%, calc(100% - 16px) 100%, 0 100%);
+    }
+    .kpi .n { font-family: "IBM Plex Mono", monospace; font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .tick { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+    .tick i { display: block; width: 3px; background: var(--cy); opacity: .55; }
+
+    /* --- two-column body --- */
+    .body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+    .panel { background: var(--surf); border: 1px solid var(--line); }
+    .phead {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--line);
+    }
+    .phead h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+
+    .rowhead {
+      display: grid; grid-template-columns: minmax(0,1fr) 104px 74px 46px 62px;
+      gap: 14px; padding: 9px 18px; border-bottom: 1px solid var(--line);
+      background: var(--surf2);
+    }
+    .row {
+      display: grid; grid-template-columns: minmax(0,1fr) 104px 74px 46px 62px;
+      gap: 14px; padding: 13px 18px; border-bottom: 1px solid var(--line);
+      align-items: center; cursor: pointer;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row:hover { background: var(--cyw); }
+    .rt { margin: 0; font-size: 14px; font-weight: 600; text-transform: capitalize; }
+    .rd {
+      margin: 3px 0 0; font-size: 12px; color: var(--mut); line-height: 1.45;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .meter { height: 4px; background: var(--line); margin-top: 5px; }
+    .meter i { display: block; height: 100%; background: var(--am); }
+    .num { font-family: "IBM Plex Mono", monospace; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+    /* --- filters --- */
+    .fgroup { padding: 15px 17px; border-bottom: 1px solid var(--line); }
+    .fgroup:last-child { border-bottom: 0; }
+    .frow {
+      display: flex; align-items: center; gap: 9px; padding: 5px 0;
+      font-size: 13px; cursor: pointer;
+    }
+    .box { width: 13px; height: 13px; border: 1px solid var(--dim); flex: none; }
+    .frow.on .box { background: var(--cy); border-color: var(--cy); }
+    .frow.on span:first-of-type { color: var(--cy); }
+    .fn { margin-left: auto; font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-family: "IBM Plex Mono", monospace; font-size: 10.5px; letter-spacing: .05em;
+      text-transform: uppercase; padding: 5px 9px; border: 1px solid var(--line);
+      color: var(--mut); cursor: pointer;
+    }
+    .chip:hover { border-color: var(--cyl); color: var(--cy); }
+    .chip.on { background: var(--cyw); border-color: var(--cyl); color: var(--cy); }
+  </style>
+</helmet>
+
+<div class="app" data-theme="{{theme}}">
+
+  <aside class="rail">
+    <div class="mark">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.4 9a2 2 0 0 1-2 1.7H7.4a2 2 0 0 1-2-1.7L4 10Z"></path><path d="M8.5 10V7a3.5 3.5 0 0 1 7 0v3"></path></svg>
+    </div>
+    <button class="nav on" title="Search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+    </button>
+    <button class="nav" title="Pantry">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.6 10.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8L3 9Z"></path><path d="M8 9V6.5a4 4 0 0 1 8 0V9"></path></svg>
+    </button>
+    <button class="nav" title="Sources">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"></path><path d="M3 12l9 5 9-5"></path><path d="M3 16.5l9 5 9-5"></path></svg>
+    </button>
+    <div class="spacer"></div>
+    <button class="nav" title="Toggle theme" onClick="{{toggleTheme}}">
+      <sc-if value="{{isDark}}" hint-placeholder-val="{{ true }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path></svg>
+      </sc-if>
+      <sc-if value="{{isLight}}" hint-placeholder-val="{{ false }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"></path></svg>
+      </sc-if>
+    </button>
+  </aside>
+
+  <div class="col">
+
+    <header class="top">
+      <div class="pill">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+        <span style="font-size: 13px;">Search titles, ingredients, cuisines</span>
+        <span class="kbd">/</span>
+      </div>
+      <div class="stat">
+        <span class="dot"></span>
+        <span>INDEX ONLINE</span>
+        <span style="color: var(--dim);">·</span>
+        <span>2.2 GB</span>
+        <span style="color: var(--dim);">·</span>
+        <span>POSTGRES 16</span>
+      </div>
+      <button class="tog" onClick="{{toggleTheme}}">{{themeLabel}}</button>
+    </header>
+
+    <div class="content">
+
+      <div class="headrow">
+        <div>
+          <h1>Browse the index</h1>
+          <p class="sub">Every recipe local. No query leaves this machine.</p>
+        </div>
+        <div class="seg">
+          <sc-for list="{{sorts}}" as="s" hint-placeholder-count="3">
+            <button class="{{s.cls}}" onClick="{{s.pick}}">{{s.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+          <div class="kpi">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="lbl">{{k.label}}</span>
+              <span class="tick">
+                <i style="height: 5px;"></i><i style="height: 9px;"></i><i style="height: 6px;"></i><i style="height: 13px;"></i>
+              </span>
+            </div>
+            <span class="n">{{k.value}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div class="body">
+
+        <section class="panel">
+          <div class="phead">
+            <div>
+              <h2>Results</h2>
+              <span class="lbl">231,636 matched · 175 ms</span>
+            </div>
+            <span class="lbl">page 1 / 9,652</span>
+          </div>
+
+          <div class="rowhead">
+            <span class="lbl">Recipe</span>
+            <span class="lbl">Rating</span>
+            <span class="lbl">Time</span>
+            <span class="lbl">Ing</span>
+            <span class="lbl" style="text-align: right;">Kcal</span>
+          </div>
+
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+            <div class="row">
+              <div style="min-width: 0;">
+                <p class="rt">{{r.title}}</p>
+                <p class="rd">{{r.desc}}</p>
+              </div>
+              <div>
+                <span class="num">{{r.rating}}</span>
+                <span class="num" style="color: var(--dim); font-size: 11px;">{{r.reviews}}</span>
+                <span class="meter"><i style="width: {{r.pct}};"></i></span>
+              </div>
+              <span class="num">{{r.time}}</span>
+              <span class="num">{{r.ing}}</span>
+              <span class="num" style="text-align: right;">{{r.kcal}}</span>
+            </div>
+          </sc-for>
+        </section>
+
+        <aside class="panel">
+          <div class="phead"><h2>Filters</h2><span class="lbl">3 on</span></div>
+
+          <div class="fgroup">
+            <div class="lbl" style="margin-bottom: 8px;">Cuisine</div>
+            <sc-for list="{{cuisines}}" as="c" hint-placeholder-count="6">
+              <div class="frow {{c.cls}}">
+                <span class="box"></span>
+                <span>{{c.name}}</span>
+                <span class="fn">{{c.n}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div class="fgroup">
+            <div class="lbl" style="margin-bottom: 8px;">Course</div>
+            <sc-for list="{{courses}}" as="c" hint-placeholder-count="4">
+              <div class="frow {{c.cls}}">
+                <span class="box"></span>
+                <span>{{c.name}}</span>
+                <span class="fn">{{c.n}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div class="fgroup">
+            <div class="lbl" style="margin-bottom: 9px;">Attributes</div>
+            <div class="chips">
+              <sc-for list="{{attrs}}" as="a" hint-placeholder-count="6">
+                <span class="chip {{a.cls}}">{{a.name}}</span>
+              </sc-for>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark","section":"Theme"},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { theme: null, sort: "relevance" };
+  }
+
+  renderVals() {
+    const theme = this.state.theme ?? this.props.theme ?? "dark";
+    const sort = this.state.sort;
+
+    const data = [
+      { title: "Best Banana Bread", desc: "you'll never need another banana bread recipe ever again!", rating: 4.2, reviews: 1613, min: 65, ing: 8, kcal: 273 },
+      { title: "To Die For Crock Pot Roast", desc: "amazing flavor, and so simple! no salt needed here.", rating: 4.3, reviews: 1601, min: 545, ing: 5, kcal: 295 },
+      { title: "Crock Pot Chicken With Black Beans Cream Cheese", desc: "i love this crock-pot chicken recipe for two reasons.", rating: 4.2, reviews: 1579, min: 243, ing: 5, kcal: 679 },
+      { title: "Creamy Cajun Chicken Pasta", desc: "n'awlin's style of chicken with an updated alfredo sauce.", rating: 4.5, reviews: 1448, min: 25, ing: 12, kcal: 719 },
+      { title: "Best Ever Banana Cake With Cream Cheese Frosting", desc: "this is one of (if not) the best banana cake i have ever tasted!", rating: 4.3, reviews: 1322, min: 75, ing: 13, kcal: 504 },
+      { title: "Yes Virginia There Is A Great Meatloaf", desc: "absolutely delicious meatloaf and sauce!", rating: 4.2, reviews: 1305, min: 80, ing: 10, kcal: 493 },
+      { title: "Jo Mama's World Famous Spaghetti", desc: "my kids will give up a steak dinner for this spaghetti.", rating: 4.4, reviews: 1234, min: 80, ing: 16, kcal: 556 },
+      { title: "Whatever Floats Your Boat Brownies", desc: "these are absolutely the chewiest, fudgiest brownies ever!", rating: 4.5, reviews: 1220, min: 35, ing: 14, kcal: 391 }
+    ];
+
+    const sorted = data.slice();
+    if (sort === "rating") sorted.sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+    else if (sort === "quickest") sorted.sort((a, b) => a.min - b.min);
+    else sorted.sort((a, b) => b.reviews - a.reviews);
+
+    const fmtTime = (m) => m < 60 ? m + " min" : Math.floor(m / 60) + "h " + (m % 60) + "m";
+
+    const sortDefs = [
+      { id: "relevance", label: "Best match" },
+      { id: "rating", label: "Top rated" },
+      { id: "quickest", label: "Quickest" }
+    ];
+
+    return {
+      theme,
+      isDark: theme === "dark",
+      isLight: theme !== "dark",
+      themeLabel: theme === "dark" ? "Dark" : "Light",
+      toggleTheme: () => this.setState({ theme: theme === "dark" ? "light" : "dark" }),
+
+      sorts: sortDefs.map((s) => ({
+        label: s.label,
+        cls: sort === s.id ? "on" : "",
+        pick: () => this.setState({ sort: s.id })
+      })),
+
+      kpis: [
+        { label: "Recipes", value: "231,636" },
+        { label: "Ingredients", value: "2,096,572" },
+        { label: "Reviews", value: "1,132,366" },
+        { label: "Tags", value: "551" }
+      ],
+
+      rows: sorted.slice(0, 6).map((r) => ({
+        title: r.title,
+        desc: r.desc,
+        rating: r.rating.toFixed(1),
+        reviews: "(" + r.reviews.toLocaleString() + ")",
+        pct: Math.round((r.rating / 5) * 100) + "%",
+        time: fmtTime(r.min),
+        ing: String(r.ing),
+        kcal: String(r.kcal)
+      })),
+
+      cuisines: [
+        { name: "Italian", n: "7,410", cls: "on" },
+        { name: "Southern US", n: "7,114", cls: "" },
+        { name: "Mexican", n: "6,694", cls: "" },
+        { name: "African", n: "2,851", cls: "" },
+        { name: "Indian", n: "2,708", cls: "" },
+        { name: "Greek", n: "2,391", cls: "" }
+      ],
+      courses: [
+        { name: "Main Dish", n: "71,786", cls: "on" },
+        { name: "Desserts", n: "43,203", cls: "" },
+        { name: "Pasta & Grains", n: "27,084", cls: "" },
+        { name: "Side Dishes", n: "26,902", cls: "" }
+      ],
+      attrs: [
+        { name: "Easy", cls: "on" },
+        { name: "3 steps or less", cls: "" },
+        { name: "Low sodium", cls: "" },
+        { name: "Vegetarian", cls: "" },
+        { name: "Low carb", cls: "" },
+        { name: "Healthy", cls: "" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

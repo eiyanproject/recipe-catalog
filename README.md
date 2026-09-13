@@ -19,12 +19,37 @@ HTTP, and the whole corpus lives in your own Postgres.
   matched; see Measured performance).
 - **License-aware querying** — one flag switches between "everything" and
   "only sources that permit commercial reuse".
+- **Dark and light themes** — a "culinary data terminal" palette; the choice
+  persists per browser and follows the OS until you override it.
 
-## Quick start
+## Install
+
+On a Docker host (see [DEPLOY-LXC.md](DEPLOY-LXC.md) for the container itself):
+
+```bash
+git clone https://github.com/eiyanproject/recipe-catalog /opt/recipe-catalog
+cd /opt/recipe-catalog
+./scripts/install.sh
+```
+
+It checks prerequisites, generates a password, builds, downloads the corpus,
+ingests, enriches and starts the stack. Re-running it is safe — it skips the
+ingest when the database already holds recipes. Add `--slim` on a 1 GB box to
+drop review prose.
+
+To update later:
+
+```bash
+./scripts/update.sh              # pull, rebuild, migrate, restart
+./scripts/update.sh --tokens     # also rebuild the pantry word index
+./scripts/update.sh --enrich     # also re-run USDA matching
+```
+
+## Developing
 
 ```bash
 docker compose up -d db
-./scripts/download.sh foodcom
+./scripts/download.sh all
 python ingest/load.py --source foodcom --root data/raw
 python ingest/enrich_nutrition.py
 uvicorn app.main:app --app-dir api --reload

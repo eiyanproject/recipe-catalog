@@ -15,6 +15,10 @@ fetch() {
 }
 
 case "${1:-foodcom}" in
+  all)
+    "$0" foodcom
+    "$0" usda
+    ;;
   foodcom)
     fetch food-com.zip \
       "https://www.kaggle.com/api/v1/datasets/download/shuyangli94/food-com-recipes-and-user-interactions"
@@ -27,5 +31,5 @@ case "${1:-foodcom}" in
       "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip"
     ;;
   *)
-    echo "usage: $0 [foodcom|usda]" >&2; exit 2 ;;
+    echo "usage: $0 [foodcom|usda|all]" >&2; exit 2 ;;
 esac

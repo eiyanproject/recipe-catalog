@@ -60,6 +60,8 @@ export interface SearchResponse {
   limit: number;
   offset: number;
   took_ms: number;
+  /** True when relevance was ranked over the bounded pool, not every match. */
+  truncated: boolean;
   results: RecipeCard[];
 }
 
@@ -90,6 +92,9 @@ export interface Facets {
   courses: FacetValue[];
   sources: Source[];
   total_recipes: number;
+  total_ingredients: number;
+  total_reviews: number;
+  total_tags: number;
 }
 
 const BASE = "/api";

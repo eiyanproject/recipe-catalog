@@ -104,3 +104,8 @@ class FacetsResponse(BaseModel):
     courses: list[FacetValue]
     sources: list[SourceOut]
     total_recipes: int
+    # Corpus totals for the header strip. Computed once and cached with the
+    # rest of the facet payload -- they only change on ingest.
+    total_ingredients: int = 0
+    total_reviews: int = 0
+    total_tags: int = 0

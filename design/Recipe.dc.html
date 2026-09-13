@@ -1,0 +1,337 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #00807a; text-decoration: none; }
+    a:hover { color: #35e0d0; }
+
+    .app {
+      display: flex; width: 1440px; min-height: 1180px;
+      font-family: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg); color: var(--fg);
+    }
+    .app[data-theme="dark"] {
+      --bg: #080c12; --surf: #0f151e; --surf2: #141c27; --line: #1f2b3a;
+      --fg: #dce6f0; --mut: #74879c; --dim: #48586b;
+      --cy: #35e0d0; --mg: #ff5fa2; --am: #ffb454;
+      --cyw: rgba(53,224,208,.13); --cyl: rgba(53,224,208,.32);
+      --grid: rgba(53,224,208,.045);
+    }
+    .app[data-theme="light"] {
+      --bg: #e9edf1; --surf: #ffffff; --surf2: #f2f5f8; --line: #d3dbe3;
+      --fg: #0c141e; --mut: #57677a; --dim: #8496a8;
+      --cy: #00807a; --mg: #c42a72; --am: #a96a00;
+      --cyw: rgba(0,128,122,.09); --cyl: rgba(0,128,122,.28);
+      --grid: rgba(0,128,122,.04);
+    }
+
+    .lbl {
+      font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; font-weight: 500;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--dim);
+    }
+    .num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    .rail {
+      width: 64px; flex: none; border-right: 1px solid var(--line); background: var(--surf);
+      display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0;
+    }
+    .mark {
+      width: 34px; height: 34px; display: grid; place-items: center; background: var(--cy);
+      color: var(--surf); margin-bottom: 14px;
+      clip-path: polygon(0 0, 100% 0, 100% 74%, 74% 100%, 0 100%);
+    }
+    .nav {
+      width: 40px; height: 40px; display: grid; place-items: center; color: var(--mut);
+      border: 1px solid transparent; cursor: pointer; background: transparent;
+    }
+    .nav:hover { color: var(--fg); border-color: var(--line); }
+    .nav.on {
+      color: var(--cy); background: var(--cyw); border-color: var(--cyl);
+      clip-path: polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%);
+    }
+    .spacer { flex: 1; }
+
+    .col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .top {
+      height: 64px; flex: none; border-bottom: 1px solid var(--line); background: var(--surf);
+      display: flex; align-items: center; gap: 18px; padding: 0 22px;
+    }
+    .back {
+      display: flex; align-items: center; gap: 8px; color: var(--mut); cursor: pointer;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .back:hover { color: var(--cy); }
+    .stat {
+      display: flex; align-items: center; gap: 8px; margin-left: auto;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mut);
+    }
+    .tog {
+      display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px;
+      border: 1px solid var(--line); background: var(--surf2); color: var(--fg); cursor: pointer;
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .tog:hover { border-color: var(--cyl); color: var(--cy); }
+
+    .content {
+      flex: 1; padding: 34px 40px 40px; display: flex; flex-direction: column; gap: 24px;
+      background: repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 4px), var(--bg);
+    }
+    h1 { margin: 0; font-size: 38px; font-weight: 700; letter-spacing: -.025em; text-transform: capitalize; line-height: 1.1; }
+    .lede { margin: 10px 0 0; font-size: 16px; color: var(--mut); line-height: 1.55; max-width: 62ch; }
+
+    .strip {
+      display: flex; gap: 0; border: 1px solid var(--line); background: var(--surf);
+    }
+    .cell { padding: 13px 20px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
+    .cell:last-child { border-right: 0; }
+    .cell .v { font-family: "IBM Plex Mono", monospace; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .meter { height: 4px; width: 76px; background: var(--line); margin-top: 3px; }
+    .meter i { display: block; height: 100%; background: var(--am); }
+
+    .two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .panel { background: var(--surf); border: 1px solid var(--line); }
+    .phead { padding: 13px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+    .phead h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+    .ings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; padding: 6px 20px 14px; }
+    .ing {
+      display: flex; align-items: center; gap: 10px; padding: 9px 0;
+      border-bottom: 1px solid var(--line); font-size: 14px; text-transform: capitalize;
+    }
+    .ing .k { width: 5px; height: 5px; background: var(--cy); flex: none; }
+
+    .steps { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 2px; }
+    .step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 8px 0; align-items: start; }
+    .sn {
+      font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; color: var(--cy);
+      background: var(--cyw); border: 1px solid var(--cyl); text-align: center; padding: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .sx { font-size: 14.5px; line-height: 1.55; padding-top: 2px; }
+
+    .nut { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 11px; }
+    .cal { display: flex; align-items: baseline; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .cal .v { font-family: "IBM Plex Mono", monospace; font-size: 32px; font-weight: 600; letter-spacing: -.02em; }
+    .nrow { display: grid; grid-template-columns: 74px minmax(0, 1fr) 42px; gap: 10px; align-items: center; }
+    .nrow .t { font-size: 12.5px; color: var(--mut); }
+    .track { height: 7px; background: var(--surf2); border: 1px solid var(--line); }
+    .track i { display: block; height: 100%; background: var(--cy); }
+    .nrow .p { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; color: var(--mut); }
+
+    .rev { padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 0; }
+    .r { padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .r:last-child { border-bottom: 0; }
+    .rh { display: flex; align-items: center; gap: 9px; }
+    .rs { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--am); letter-spacing: .1em; }
+    .rd { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--dim); }
+    .rt { margin: 6px 0 0; font-size: 13px; color: var(--mut); line-height: 1.5; }
+
+    .foot { font-size: 12px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 16px; }
+  </style>
+</helmet>
+
+<div class="app" data-theme="{{theme}}">
+
+  <aside class="rail">
+    <div class="mark">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.4 9a2 2 0 0 1-2 1.7H7.4a2 2 0 0 1-2-1.7L4 10Z"></path><path d="M8.5 10V7a3.5 3.5 0 0 1 7 0v3"></path></svg>
+    </div>
+    <button class="nav on" title="Search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+    </button>
+    <button class="nav" title="Pantry">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.6 10.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8L3 9Z"></path><path d="M8 9V6.5a4 4 0 0 1 8 0V9"></path></svg>
+    </button>
+    <button class="nav" title="Sources">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"></path><path d="M3 12l9 5 9-5"></path><path d="M3 16.5l9 5 9-5"></path></svg>
+    </button>
+    <div class="spacer"></div>
+    <button class="nav" title="Toggle theme" onClick="{{toggleTheme}}">
+      <sc-if value="{{isDark}}" hint-placeholder-val="{{ false }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path></svg>
+      </sc-if>
+      <sc-if value="{{isLight}}" hint-placeholder-val="{{ true }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"></path></svg>
+      </sc-if>
+    </button>
+  </aside>
+
+  <div class="col">
+
+    <header class="top">
+      <span class="back">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+        Back to results
+      </span>
+      <div class="stat">
+        <span>RECIPE 22168</span>
+        <span style="color: var(--dim);">·</span>
+        <span>SOURCE FOODCOM</span>
+      </div>
+      <button class="tog" onClick="{{toggleTheme}}">{{themeLabel}}</button>
+    </header>
+
+    <div class="content">
+
+      <div>
+        <h1>Best Banana Bread</h1>
+        <p class="lede">You'll never need another banana bread recipe ever again!</p>
+      </div>
+
+      <div class="strip">
+        <div class="cell">
+          <span class="lbl">Rating</span>
+          <span class="v">4.2</span>
+          <span class="meter"><i style="width: 84%;"></i></span>
+        </div>
+        <div class="cell"><span class="lbl">Reviews</span><span class="v">1,613</span></div>
+        <div class="cell"><span class="lbl">Time</span><span class="v">1h 5m</span></div>
+        <div class="cell"><span class="lbl">Ingredients</span><span class="v">8</span></div>
+        <div class="cell"><span class="lbl">Steps</span><span class="v">13</span></div>
+        <div class="cell"><span class="lbl">Calories</span><span class="v">273</span></div>
+        <div class="cell" style="flex: 1; justify-content: center;">
+          <span class="lbl">Tags</span>
+          <span style="font-size: 12.5px; color: var(--mut);">breads · american · north-american · fruit · oven · 4-hours-or-less</span>
+        </div>
+      </div>
+
+      <div class="two">
+
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <section class="panel">
+            <div class="phead"><h2>Ingredients</h2><span class="lbl">no quantities in source</span></div>
+            <div class="ings">
+              <sc-for list="{{ingredients}}" as="i" hint-placeholder-count="8">
+                <div class="ing"><span class="k"></span>{{i.name}}</div>
+              </sc-for>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="phead"><h2>Method</h2><span class="lbl">13 steps</span></div>
+            <div class="steps">
+              <sc-for list="{{steps}}" as="s" hint-placeholder-count="13">
+                <div class="step">
+                  <span class="sn">{{s.n}}</span>
+                  <span class="sx">{{s.text}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <section class="panel">
+            <div class="phead"><h2>Nutrition</h2><span class="lbl">per serving</span></div>
+            <div class="nut">
+              <div class="cal">
+                <span class="v">273</span>
+                <span class="lbl">kcal</span>
+              </div>
+              <sc-for list="{{nutrition}}" as="n" hint-placeholder-count="6">
+                <div class="nrow">
+                  <span class="t">{{n.name}}</span>
+                  <span class="track"><i style="width: {{n.w}};"></i></span>
+                  <span class="p">{{n.v}}</span>
+                </div>
+              </sc-for>
+              <p class="lbl" style="margin: 4px 0 0; line-height: 1.6; letter-spacing: .04em;">Percent of daily value, as supplied by the source dataset.</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="phead"><h2>What people said</h2><span class="lbl">1,613 total</span></div>
+            <div class="rev">
+              <sc-for list="{{reviews}}" as="r" hint-placeholder-count="3">
+                <div class="r">
+                  <div class="rh">
+                    <span class="rs">{{r.stars}}</span>
+                    <span class="rd">{{r.date}}</span>
+                  </div>
+                  <p class="rt">{{r.text}}</p>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </div>
+
+      </div>
+
+      <p class="foot">Data from Food.com via Kaggle (shuyangli94). Stored locally; nothing about this query left the machine.</p>
+
+    </div>
+  </div>
+</div>
+</x-dc>
+
+<script data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Theme"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { theme: null };
+  }
+
+  renderVals() {
+    const theme = this.state.theme ?? this.props.theme ?? "light";
+
+    const stepText = [
+      "Remove odd pots and pans from oven",
+      "Preheat oven to 350 / 180",
+      "Cream together butter and sugar",
+      "Add eggs and crushed bananas",
+      "Combine well",
+      "Sift together flour, soda and salt",
+      "Add to creamed mixture",
+      "Add vanilla",
+      "Mix just until combined",
+      "Do not overmix",
+      "Pour into greased and floured loaf pan",
+      "Bake at 350 / 180 for 55 minutes",
+      "Keeps well, refrigerated"
+    ];
+
+    const nut = [
+      { name: "Sugar", v: 97 },
+      { name: "Sat fat", v: 31 },
+      { name: "Total fat", v: 16 },
+      { name: "Sodium", v: 14 },
+      { name: "Carbs", v: 14 },
+      { name: "Protein", v: 7 }
+    ];
+
+    return {
+      theme,
+      isDark: theme === "dark",
+      isLight: theme !== "dark",
+      themeLabel: theme === "dark" ? "Dark" : "Light",
+      toggleTheme: () => this.setState({ theme: theme === "dark" ? "light" : "dark" }),
+
+      ingredients: [
+        { name: "butter" }, { name: "granulated sugar" }, { name: "eggs" }, { name: "bananas" },
+        { name: "all-purpose flour" }, { name: "baking soda" }, { name: "salt" }, { name: "vanilla" }
+      ],
+
+      steps: stepText.map((t, i) => ({ n: String(i + 1).padStart(2, "0"), text: t })),
+
+      nutrition: nut.map((n) => ({ name: n.name, v: n.v + "%", w: n.v + "%" })),
+
+      reviews: [
+        { stars: "5.0", date: "2018-12-19", text: "I've been using this recipe for 2 years and it's the only one I will use now (I have tried several in the past)." },
+        { stars: "5.0", date: "2018-12-14", text: "Best banana bread recipe I have ever made, and I have been through many! None of mine ever seem to turn out." },
+        { stars: "5.0", date: "2018-12-14", text: "Funny, “Remove odd pots and pans from oven.”" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

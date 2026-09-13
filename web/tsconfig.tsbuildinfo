@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/components/Card.tsx","./src/lib/api.ts","./src/pages/PantryPage.tsx","./src/pages/RecipePage.tsx","./src/pages/SearchPage.tsx"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/components/Icons.tsx","./src/components/TopBar.tsx","./src/lib/api.ts","./src/lib/theme.ts","./src/pages/PantryPage.tsx","./src/pages/RecipePage.tsx","./src/pages/SearchPage.tsx","./src/pages/SourcesPage.tsx"],"version":"5.9.3"}
