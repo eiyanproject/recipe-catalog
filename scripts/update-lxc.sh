@@ -73,7 +73,7 @@ if [[ "$SNAPSHOT" == "yes" ]]; then
 fi
 
 echo "==> running the in-container update"
-pct exec "$CTID" -- bash -lc "cd '$DIR' && ./scripts/update.sh${EXTRA}"
+pct exec "$CTID" -- bash -lc "cd '$DIR' && bash ./scripts/update.sh${EXTRA}"
 
 NEW=$(pct exec "$CTID" -- bash -lc "cd '$DIR' && git rev-parse --short HEAD" 2>/dev/null || echo "?")
 

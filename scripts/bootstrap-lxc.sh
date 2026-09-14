@@ -159,7 +159,7 @@ if [[ "$INGEST" == "no" ]]; then
   '
 else
   echo "==> running install (this is the ~90 minute part)"
-  pct exec "$CTID" -- bash -lc "cd /srv/cookcatalog && ./scripts/install.sh ${ARGS}"
+  pct exec "$CTID" -- bash -lc "cd /srv/cookcatalog && bash ./scripts/install.sh ${ARGS}"
 fi
 
 cat <<DONE

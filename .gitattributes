@@ -1,0 +1,9 @@
+# Windows checkouts must not push CRLF into shell scripts, SQL or compose
+# files - they are consumed on Linux, where a CR breaks the shebang line.
+* text=auto eol=lf
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.sql  text eol=lf
+*.py   text eol=lf

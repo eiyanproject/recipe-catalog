@@ -86,8 +86,8 @@ if [ "$HAVE" -gt 0 ] && [ "$REINGEST" -eq 0 ]; then
   echo "  re-run with --reingest to reload from scratch"
 else
   say "Downloading the corpus (280 MB, no account needed)"
-  ./scripts/download.sh foodcom
-  ./scripts/download.sh usda
+  bash ./scripts/download.sh foodcom
+  bash ./scripts/download.sh usda
 
   say "Ingesting — this takes about an hour, and the box will be busy"
   $COMPOSE run --rm -v "$ROOT/data:/data" -e DATABASE_URL="$DSN" \

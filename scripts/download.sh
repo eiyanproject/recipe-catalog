@@ -16,8 +16,8 @@ fetch() {
 
 case "${1:-foodcom}" in
   all)
-    "$0" foodcom
-    "$0" usda
+    bash "$0" foodcom
+    bash "$0" usda
     ;;
   foodcom)
     fetch food-com.zip \
