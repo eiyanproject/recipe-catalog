@@ -100,8 +100,17 @@ for i in $(seq 1 45); do
   sleep 2
 done
 
-say "Pruning old images"
+# Dangling images were already handled here; BuildKit's layer cache was not.
+# Every rebuild that touches package.json or requirements.txt strands a cache
+# entry (~70 MB for an npm one) and nothing else ever reclaims it, so on a box
+# that only ever updates code this was the slow leak. The cost of pruning is
+# that the next rebuild re-runs npm ci, about 40 s.
+say "Reclaiming disk"
+FREE_BEFORE=$(df -Pm . | awk 'NR==2 {print $4}')
 docker image prune -f >/dev/null 2>&1 || true
+docker builder prune -f >/dev/null 2>&1 || true
+FREE_AFTER=$(df -Pm . | awk 'NR==2 {print $4}')
+echo "  reclaimed $(( FREE_AFTER - FREE_BEFORE )) MB — ${FREE_AFTER} MB free"
 
 say "Up to date"
 curl -s "http://127.0.0.1:${PORT}/api/health"; echo

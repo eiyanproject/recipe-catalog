@@ -113,6 +113,16 @@ for i in $(seq 1 45); do
   sleep 2
 done
 
+# The web stage pulls node:22-alpine and ~69 MB of node_modules to produce a
+# 208 KB bundle. None of it ships in the runtime image, but it all sits in the
+# build cache afterwards -- roughly 210 MB that nothing needs again until the
+# frontend dependencies change.
+say "Reclaiming build cache"
+FREE_BEFORE=$(df -Pm . | awk 'NR==2 {print $4}')
+docker builder prune -f >/dev/null 2>&1 || true
+FREE_AFTER=$(df -Pm . | awk 'NR==2 {print $4}')
+echo "  reclaimed $(( FREE_AFTER - FREE_BEFORE )) MB — ${FREE_AFTER} MB free"
+
 say "Done"
 curl -s "http://127.0.0.1:${PORT}/api/health"; echo
 echo

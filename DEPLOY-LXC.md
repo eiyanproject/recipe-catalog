@@ -21,10 +21,26 @@ Disk breakdown at the recommended profile:
 | Postgres data (`--skip-review-text`) | ~1.1 GB |
 | Raw CSVs during ingest (deletable after) | 644 MB |
 | Docker images (postgres:16-alpine + app) | ~450 MB |
-| WAL + headroom | ~2 GB |
+| Container logs (capped: 3 x 10 MB per service) | ≤60 MB |
+| Build cache during a build (pruned afterwards) | ~210 MB |
+| WAL (`max_wal_size=1GB`) + headroom | ~2 GB |
 
 The raw CSVs are only needed while ingesting. Delete `data/raw/*.csv`
 afterwards and reclaim 644 MB.
+
+**Steady state is about 2.3 GB and does not grow.** The corpus is read-only —
+there is no write path in the API, and `update.sh` never re-ingests — so the
+only things that could creep were the container logs and the BuildKit cache.
+Both are now bounded: `docker-compose.prod.yml` caps the logs, and
+`install.sh` and `update.sh` prune the cache. The rest of the disk in the
+table above is there for a `pct snapshot` rollback point and for the peak of
+an `install.sh --reingest`, not for growth.
+
+Note that the rootfs size is a ceiling rather than a reservation on
+thin-provisioned storage (`pvesm status --storage local-lvm` showing type
+`lvmthin`), so the generous default costs nothing until written. It matters in
+one direction only: `pct resize` can grow a container's rootfs in place but
+cannot shrink one.
 
 ## Create the container
 

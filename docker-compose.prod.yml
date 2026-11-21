@@ -34,6 +34,14 @@ services:
       resources:
         limits:
           memory: ${DB_MEM_LIMIT:-1200M}
+    # The json-file driver has no size cap by default, which makes an unrotated
+    # log the only thing in this stack that grows without bound -- the corpus is
+    # read-only and WAL is capped above. 30 MB per service is the whole budget.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
 
   app:
@@ -57,6 +65,13 @@ services:
       resources:
         limits:
           memory: ${APP_MEM_LIMIT:-400M}
+    # Uvicorn access-logs every request, so this is the one that would actually
+    # fill a disk given long enough.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
 
 volumes:
