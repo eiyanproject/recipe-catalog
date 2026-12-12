@@ -10,6 +10,7 @@ generous -- users think in ingredients, not in recipe phrasing.
 This replaced a `name_normalized LIKE '%term%'` join over the 2.1M-row
 ingredient table, which cost a bitmap heap scan per term.
 """
+
 from __future__ import annotations
 
 import sys
@@ -34,7 +35,7 @@ for _cand in (p / "ingest" for p in _here.parents):
 else:  # pragma: no cover - misdeployment
     raise RuntimeError("ingest/ingredient_parser.py not found; pantry cannot normalise")
 
-from ingredient_parser import normalize_name  # noqa: E402
+from ingredient_parser import normalize_name
 
 router = APIRouter()
 
@@ -81,7 +82,8 @@ def pantry(
     if not tokens:
         tokens = terms
 
-    sql = """
+    sql = (
+        """
         WITH hits AS (
             SELECT it.recipe_id, count(DISTINCT it.ingredient_id) AS matched
             FROM ingredient_token it
@@ -112,18 +114,22 @@ def pantry(
         JOIN recipe r ON r.id = h.recipe_id
         JOIN source src ON src.id = r.source_id
         LEFT JOIN nutrition n ON n.recipe_id = r.id
-        WHERE """ + " AND ".join(where) + """
+        WHERE """
+        + " AND ".join(where)
+        + """
           AND GREATEST(r.n_ingredients - h.matched, 0) <= %s
         ORDER BY missing ASC, h.matched DESC,
                  r.avg_rating DESC NULLS LAST, r.review_count DESC
         LIMIT %s
     """
+    )
     # Placeholder order follows the SQL text: want CTE, hits token filter,
     # HAVING, the missing_names subquery, then the outer filters and paging.
-    ordered = ([tokens, min_matched, tokens]
-               + params[1:] + [max_missing, limit])
+    ordered = [tokens, min_matched, tokens] + params[1:] + [max_missing, limit]
 
     with cursor() as cur:
+        # Fixed SQL fragments chosen in code; every value is a psycopg %s parameter.
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         cur.execute(sql, ordered)
         rows = cur.fetchall()
 

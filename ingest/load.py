@@ -13,18 +13,18 @@ Usage:
     python ingest/load.py --source foodcom --root data/raw
     python ingest/load.py --source foodcom --root data/raw --skip-review-text
 """
+
 from __future__ import annotations
 
 import argparse
 import os
 import sys
 import time
-from typing import Iterable
+from collections.abc import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import psycopg
-
 from adapters.base import BaseAdapter
 from adapters.foodcom import FoodComAdapter
 from adapters.themealdb import TheMealDBAdapter
@@ -73,37 +73,68 @@ def upsert_source(conn: psycopg.Connection, meta) -> int:
                 attribution_text=EXCLUDED.attribution_text, ingested_at=now()
             RETURNING id
             """,
-            (meta.slug, meta.name, meta.url, meta.license, meta.commercial_ok,
-             meta.attribution_required, meta.attribution_text),
+            (
+                meta.slug,
+                meta.name,
+                meta.url,
+                meta.license,
+                meta.commercial_ok,
+                meta.attribution_required,
+                meta.attribution_text,
+            ),
         )
-        return cur.fetchone()[0]
+        row = cur.fetchone()
+        assert row is not None  # INSERT ... RETURNING always returns a row
+        return row[0]
 
 
 def load_recipes(conn: psycopg.Connection, adapter: BaseAdapter, source_id: int) -> int:
     n = 0
-    cols = ("source_id", "external_id", "title", "description", "instructions",
-            "servings", "minutes", "image_url", "submitted", "n_ingredients", "n_steps")
+    cols = (
+        "source_id",
+        "external_id",
+        "title",
+        "description",
+        "instructions",
+        "servings",
+        "minutes",
+        "image_url",
+        "submitted",
+        "n_ingredients",
+        "n_steps",
+    )
     stmt = "COPY recipe (" + ",".join(cols) + ") FROM STDIN"
-    with conn.cursor() as cur:
-        with cur.copy(stmt) as cp:
-            for r in adapter.recipes():
-                cp.write_row((
-                    source_id, r.external_id, r.title, r.description,
-                    pg_array(r.instructions), r.servings, r.minutes, r.image_url,
-                    r.submitted, len(r.ingredients), len(r.instructions),
-                ))
-                n += 1
-                if n % 25000 == 0:
-                    log("  recipes " + format(n, ","))
+    with conn.cursor() as cur, cur.copy(stmt) as cp:
+        for r in adapter.recipes():
+            cp.write_row(
+                (
+                    source_id,
+                    r.external_id,
+                    r.title,
+                    r.description,
+                    pg_array(r.instructions),
+                    r.servings,
+                    r.minutes,
+                    r.image_url,
+                    r.submitted,
+                    len(r.ingredients),
+                    len(r.instructions),
+                )
+            )
+            n += 1
+            if n % 25000 == 0:
+                log("  recipes " + format(n, ","))
     conn.commit()
     return n
 
 
 def id_map(conn: psycopg.Connection, source_id: int) -> dict[str, int]:
     m: dict[str, int] = {}
-    with conn.cursor(name="idmap") as cur:      # server-side cursor, streamed
+    with conn.cursor(name="idmap") as cur:  # server-side cursor, streamed
         cur.itersize = 50000
-        cur.execute("SELECT external_id, id FROM recipe WHERE source_id=%s", (source_id,))
+        cur.execute(
+            "SELECT external_id, id FROM recipe WHERE source_id=%s", (source_id,)
+        )
         for ext, rid in cur:
             m[ext] = rid
     return m
@@ -120,21 +151,23 @@ def _copy_stage(conn: psycopg.Connection, stmt: str, rows) -> int:
     matters more than the saving.
     """
     n = 0
-    with conn.cursor() as cur:
-        with cur.copy(stmt) as cp:
-            for row in rows:
-                cp.write_row(row)
-                n += 1
+    with conn.cursor() as cur, cur.copy(stmt) as cp:
+        for row in rows:
+            cp.write_row(row)
+            n += 1
     conn.commit()
     return n
 
 
-def load_children(conn: psycopg.Connection, dsn: str, adapter: BaseAdapter,
-                  ids: dict[str, int]) -> tuple[int, int, int]:
+def load_children(
+    conn: psycopg.Connection, dsn: str, adapter: BaseAdapter, ids: dict[str, int]
+) -> tuple[int, int, int]:
     """Second pass: ingredients, then tags (via staging), then nutrition."""
     with conn.cursor() as cur:
         cur.execute("DROP TABLE IF EXISTS _tag_stage")
-        cur.execute("CREATE UNLOGGED TABLE _tag_stage (recipe_id BIGINT, tag_name TEXT)")
+        cur.execute(
+            "CREATE UNLOGGED TABLE _tag_stage (recipe_id BIGINT, tag_name TEXT)"
+        )
     conn.commit()
 
     def ingredients():
@@ -163,8 +196,17 @@ def load_children(conn: psycopg.Connection, dsn: str, adapter: BaseAdapter,
             if rid is None or r.nutrition is None:
                 continue
             nu = r.nutrition
-            yield (rid, nu.calories, nu.total_fat_pdv, nu.sugar_pdv, nu.sodium_pdv,
-                   nu.protein_pdv, nu.sat_fat_pdv, nu.carbs_pdv, "source")
+            yield (
+                rid,
+                nu.calories,
+                nu.total_fat_pdv,
+                nu.sugar_pdv,
+                nu.sodium_pdv,
+                nu.protein_pdv,
+                nu.sat_fat_pdv,
+                nu.carbs_pdv,
+                "source",
+            )
 
     log("  2a: ingredients")
     n_ing = _copy_stage(
@@ -194,34 +236,39 @@ def load_children(conn: psycopg.Connection, dsn: str, adapter: BaseAdapter,
         # Raising it for this one statement cuts that to well under a minute;
         # SET LOCAL scopes it to the transaction so the setting never leaks.
         cur.execute("SET LOCAL work_mem = '128MB'")
-        cur.execute("INSERT INTO tag (name) SELECT DISTINCT tag_name FROM _tag_stage "
-                    "ON CONFLICT (name) DO NOTHING")
+        cur.execute(
+            "INSERT INTO tag (name) SELECT DISTINCT tag_name FROM _tag_stage "
+            "ON CONFLICT (name) DO NOTHING"
+        )
         # No ON CONFLICT: SELECT DISTINCT already guarantees uniqueness, and
         # recipe_tag carries no unique index at this point (002_search.sql adds
         # it afterwards) so there is nothing to conflict against.
-        cur.execute("INSERT INTO recipe_tag (recipe_id, tag_id) "
-                    "SELECT DISTINCT s.recipe_id, t.id FROM _tag_stage s "
-                    "JOIN tag t ON t.name = s.tag_name")
+        cur.execute(
+            "INSERT INTO recipe_tag (recipe_id, tag_id) "
+            "SELECT DISTINCT s.recipe_id, t.id FROM _tag_stage s "
+            "JOIN tag t ON t.name = s.tag_name"
+        )
         cur.execute("DROP TABLE _tag_stage")
     conn.commit()
     return n_ing, n_tag, n_nut
 
 
-def load_reviews(conn: psycopg.Connection, adapter: BaseAdapter,
-                 ids: dict[str, int], with_text: bool) -> int:
+def load_reviews(
+    conn: psycopg.Connection, adapter: BaseAdapter, ids: dict[str, int], with_text: bool
+) -> int:
     n = 0
     stmt = "COPY review (id,recipe_id,user_id,rating,review,date) FROM STDIN"
-    with conn.cursor() as cur:
-        with cur.copy(stmt) as cp:
-            for seq, ext, user_id, rating, text, dt in adapter.reviews():
-                recipe_id = ids.get(str(ext))
-                if recipe_id is None:
-                    continue          # orphan interaction; the dataset has many
-                cp.write_row((seq, recipe_id, user_id, rating,
-                              text if with_text else None, dt))
-                n += 1
-                if n % 100000 == 0:
-                    log("  reviews " + format(n, ","))
+    with conn.cursor() as cur, cur.copy(stmt) as cp:
+        for seq, ext, user_id, rating, text, dt in adapter.reviews():
+            recipe_id = ids.get(str(ext))
+            if recipe_id is None:
+                continue  # orphan interaction; the dataset has many
+            cp.write_row(
+                (seq, recipe_id, user_id, rating, text if with_text else None, dt)
+            )
+            n += 1
+            if n % 100000 == 0:
+                log("  reviews " + format(n, ","))
     conn.commit()
     return n
 
@@ -238,7 +285,8 @@ def finalize(conn: psycopg.Connection, source_id: int) -> None:
         conn.commit()
 
         log("building weighted search_doc")
-        cur.execute("""
+        cur.execute(
+            """
             WITH g AS (
                 SELECT rt.recipe_id, string_agg(replace(t.name,'-',' '), ' ') AS tags
                 FROM recipe_tag rt JOIN tag t ON t.id = rt.tag_id
@@ -254,7 +302,9 @@ def finalize(conn: psycopg.Connection, source_id: int) -> None:
                 setweight(to_tsvector('english', left(coalesce(r.description,''),4000)), 'D')
             FROM g FULL JOIN i USING (recipe_id)
             WHERE r.id = coalesce(g.recipe_id, i.recipe_id) AND r.source_id = %s
-        """, (source_id,))
+        """,
+            (source_id,),
+        )
         conn.commit()
 
         log("ANALYZE")
@@ -269,11 +319,20 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--root", default="data/raw")
-    ap.add_argument("--dsn", default=os.environ.get(
-        "DATABASE_URL", "postgresql://recipes:recipes@localhost:5433/recipes"))
-    ap.add_argument("--skip-review-text", action="store_true",
-                    help="Store ratings but drop review prose (~350 MB saved).")
-    ap.add_argument("--reset", action="store_true", help="Drop this source's rows first.")
+    ap.add_argument(
+        "--dsn",
+        default=os.environ.get(
+            "DATABASE_URL", "postgresql://recipes:recipes@localhost:5433/recipes"
+        ),
+    )
+    ap.add_argument(
+        "--skip-review-text",
+        action="store_true",
+        help="Store ratings but drop review prose (~350 MB saved).",
+    )
+    ap.add_argument(
+        "--reset", action="store_true", help="Drop this source's rows first."
+    )
     args = ap.parse_args()
 
     adapter = ADAPTERS[args.source](args.root)
@@ -300,8 +359,15 @@ def main() -> int:
 
         log("pass 2/3: ingredients, tags, nutrition")
         n_ing, n_tag, n_nut = load_children(conn, args.dsn, adapter, ids)
-        log("  " + format(n_ing, ",") + " ingredients | " + format(n_tag, ",")
-            + " tag links | " + format(n_nut, ",") + " nutrition")
+        log(
+            "  "
+            + format(n_ing, ",")
+            + " ingredients | "
+            + format(n_tag, ",")
+            + " tag links | "
+            + format(n_nut, ",")
+            + " nutrition"
+        )
 
         log("pass 3/3: reviews")
         n_rev = load_reviews(conn, adapter, ids, not args.skip_review_text)
@@ -312,6 +378,7 @@ def main() -> int:
 
         log("building pantry token index")
         from build_tokens import build as build_tokens
+
         log("  " + format(build_tokens(conn), ",") + " tokens")
 
     log("done in " + format(time.time() - t0, ".1f") + "s")

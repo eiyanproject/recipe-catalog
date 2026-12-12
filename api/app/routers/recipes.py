@@ -15,7 +15,9 @@ FOODCOM_URL = "https://www.food.com/recipe/{external_id}"
 
 
 @router.get("/recipes/{recipe_id}", response_model=RecipeDetail)
-def get_recipe(recipe_id: int, review_limit: int = Query(8, ge=0, le=50)) -> RecipeDetail:
+def get_recipe(
+    recipe_id: int, review_limit: int = Query(8, ge=0, le=50)
+) -> RecipeDetail:
     s = get_settings()
     with cursor() as cur:
         cur.execute(
@@ -66,10 +68,14 @@ def get_recipe(recipe_id: int, review_limit: int = Query(8, ge=0, le=50)) -> Rec
     nutrition = None
     if row["calories"] is not None:
         nutrition = NutritionOut(
-            calories=row["calories"], total_fat_pdv=row["total_fat_pdv"],
-            sugar_pdv=row["sugar_pdv"], sodium_pdv=row["sodium_pdv"],
-            protein_pdv=row["protein_pdv"], sat_fat_pdv=row["sat_fat_pdv"],
-            carbs_pdv=row["carbs_pdv"], provenance=row["provenance"],
+            calories=row["calories"],
+            total_fat_pdv=row["total_fat_pdv"],
+            sugar_pdv=row["sugar_pdv"],
+            sodium_pdv=row["sodium_pdv"],
+            protein_pdv=row["protein_pdv"],
+            sat_fat_pdv=row["sat_fat_pdv"],
+            carbs_pdv=row["carbs_pdv"],
+            provenance=row["provenance"],
         )
 
     source_url = None
@@ -77,14 +83,26 @@ def get_recipe(recipe_id: int, review_limit: int = Query(8, ge=0, le=50)) -> Rec
         source_url = FOODCOM_URL.format(external_id=row["external_id"])
 
     return RecipeDetail(
-        id=row["id"], title=row["title"], description=row["description"],
-        instructions=list(row["instructions"] or []), minutes=row["minutes"],
-        n_ingredients=row["n_ingredients"], n_steps=row["n_steps"],
-        avg_rating=row["avg_rating"], review_count=row["review_count"],
-        image_url=row["image_url"], source=row["source"], calories=row["calories"],
-        tags=tags, ingredients=ingredients, nutrition=nutrition,
-        submitted=row["submitted"], external_id=row["external_id"],
-        source_url=source_url, attribution=row["attribution_text"], reviews=reviews,
+        id=row["id"],
+        title=row["title"],
+        description=row["description"],
+        instructions=list(row["instructions"] or []),
+        minutes=row["minutes"],
+        n_ingredients=row["n_ingredients"],
+        n_steps=row["n_steps"],
+        avg_rating=row["avg_rating"],
+        review_count=row["review_count"],
+        image_url=row["image_url"],
+        source=row["source"],
+        calories=row["calories"],
+        tags=tags,
+        ingredients=ingredients,
+        nutrition=nutrition,
+        submitted=row["submitted"],
+        external_id=row["external_id"],
+        source_url=source_url,
+        attribution=row["attribution_text"],
+        reviews=reviews,
     )
 
 
@@ -94,6 +112,8 @@ def similar(recipe_id: int, limit: int = Query(6, ge=1, le=24)) -> dict:
     s = get_settings()
     pub = " AND src.commercial_ok" if s.public_only else ""
     with cursor() as cur:
+        # Fixed SQL fragments chosen in code; every value is a psycopg %s parameter.
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         cur.execute(
             """
             WITH mine AS (
@@ -108,7 +128,9 @@ def similar(recipe_id: int, limit: int = Query(6, ge=1, le=24)) -> dict:
             JOIN recipe r ON r.id = i.recipe_id
             JOIN source src ON src.id = r.source_id
             WHERE i.recipe_id <> %s
-            """ + pub + """
+            """
+            + pub
+            + """
             GROUP BY r.id, src.slug
             ORDER BY shared DESC, r.review_count DESC
             LIMIT %s

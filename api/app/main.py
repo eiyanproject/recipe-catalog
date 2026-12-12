@@ -47,7 +47,9 @@ def health() -> dict:
     # needs to be exact. Falls back to a real count only on an empty/unanalyzed
     # table, where the scan is free anyway.
     with cursor() as cur:
-        cur.execute("SELECT reltuples::bigint AS n FROM pg_class WHERE relname = 'recipe'")
+        cur.execute(
+            "SELECT reltuples::bigint AS n FROM pg_class WHERE relname = 'recipe'"
+        )
         row = cur.fetchone()
         n = int(row["n"]) if row and row["n"] and row["n"] > 0 else None
         if n is None:
@@ -56,8 +58,7 @@ def health() -> dict:
     # Named _approx because reltuples drifts between ANALYZEs -- it read
     # 189,660 against 231,636 actual rows. The exact figure the UI shows
     # comes from /api/facets.total_recipes, which is cached.
-    return {"status": "ok", "recipes_approx": n,
-            "public_only": settings.public_only}
+    return {"status": "ok", "recipes_approx": n, "public_only": settings.public_only}
 
 
 # The built React bundle is served by this same process in production, so the

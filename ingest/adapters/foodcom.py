@@ -10,13 +10,16 @@ Shape notes discovered by inspecting the real CSVs:
   * There are no images in this dataset.
   * list-ish columns are Python literals, not JSON, so ast.literal_eval.
 """
+
 from __future__ import annotations
 
 import ast
 import csv
 import os
+from collections.abc import Iterator
 from datetime import date, datetime
-from typing import Iterator, Optional
+
+from ingredient_parser import normalize_name
 
 from .base import (
     BaseAdapter,
@@ -25,9 +28,8 @@ from .base import (
     CanonicalRecipe,
     SourceMeta,
 )
-from ingredient_parser import normalize_name
 
-csv.field_size_limit(10 ** 7)
+csv.field_size_limit(10**7)
 
 # A week. Anything above is a data-entry artifact, not a slow braise.
 MAX_MINUTES = 60 * 24 * 7
@@ -43,7 +45,7 @@ def _lit(cell: str) -> list:
         return []
 
 
-def _d(cell: str) -> Optional[date]:
+def _d(cell: str) -> date | None:
     try:
         return datetime.strptime(cell, "%Y-%m-%d").date()
     except (ValueError, TypeError):
@@ -101,9 +103,17 @@ class FoodComAdapter(BaseAdapter):
                     external_id=row["id"],
                     title=title,
                     description=(row.get("description") or "").strip() or None,
-                    instructions=[str(s).strip() for s in _lit(row.get("steps", "")) if str(s).strip()],
+                    instructions=[
+                        str(s).strip()
+                        for s in _lit(row.get("steps", ""))
+                        if str(s).strip()
+                    ],
                     ingredients=ings,
-                    tags=[str(t).strip() for t in _lit(row.get("tags", "")) if str(t).strip()],
+                    tags=[
+                        str(t).strip()
+                        for t in _lit(row.get("tags", ""))
+                        if str(t).strip()
+                    ],
                     minutes=minutes,
                     submitted=_d(row.get("submitted", "")),
                     nutrition=nut,

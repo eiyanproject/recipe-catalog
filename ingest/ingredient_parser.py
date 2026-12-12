@@ -8,34 +8,79 @@ Deliberately regex + lexicon rather than an ML model: it is inspectable, has no
 runtime dependency, and raw_text is always retained so a bad parse degrades to
 "no amount shown" instead of losing data.
 """
+
 from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Optional
 
 UNITS = {
-    "teaspoon": "tsp", "teaspoons": "tsp", "tsp": "tsp", "t": "tsp",
-    "tablespoon": "tbsp", "tablespoons": "tbsp", "tbsp": "tbsp", "tbs": "tbsp",
-    "cup": "cup", "cups": "cup", "c": "cup",
-    "ounce": "oz", "ounces": "oz", "oz": "oz",
-    "pound": "lb", "pounds": "lb", "lb": "lb", "lbs": "lb",
-    "gram": "g", "grams": "g", "g": "g", "gr": "g",
-    "kilogram": "kg", "kilograms": "kg", "kg": "kg",
-    "milliliter": "ml", "milliliters": "ml", "ml": "ml", "millilitre": "ml",
-    "liter": "l", "liters": "l", "l": "l", "litre": "l",
-    "pint": "pint", "pints": "pint", "quart": "quart", "quarts": "quart",
-    "gallon": "gallon", "gallons": "gallon",
-    "clove": "clove", "cloves": "clove", "can": "can", "cans": "can",
-    "package": "package", "packages": "package", "pkg": "package",
-    "slice": "slice", "slices": "slice", "pinch": "pinch", "dash": "dash",
-    "stick": "stick", "sticks": "stick", "bunch": "bunch",
+    "teaspoon": "tsp",
+    "teaspoons": "tsp",
+    "tsp": "tsp",
+    "t": "tsp",
+    "tablespoon": "tbsp",
+    "tablespoons": "tbsp",
+    "tbsp": "tbsp",
+    "tbs": "tbsp",
+    "cup": "cup",
+    "cups": "cup",
+    "c": "cup",
+    "ounce": "oz",
+    "ounces": "oz",
+    "oz": "oz",
+    "pound": "lb",
+    "pounds": "lb",
+    "lb": "lb",
+    "lbs": "lb",
+    "gram": "g",
+    "grams": "g",
+    "g": "g",
+    "gr": "g",
+    "kilogram": "kg",
+    "kilograms": "kg",
+    "kg": "kg",
+    "milliliter": "ml",
+    "milliliters": "ml",
+    "ml": "ml",
+    "millilitre": "ml",
+    "liter": "l",
+    "liters": "l",
+    "l": "l",
+    "litre": "l",
+    "pint": "pint",
+    "pints": "pint",
+    "quart": "quart",
+    "quarts": "quart",
+    "gallon": "gallon",
+    "gallons": "gallon",
+    "clove": "clove",
+    "cloves": "clove",
+    "can": "can",
+    "cans": "can",
+    "package": "package",
+    "packages": "package",
+    "pkg": "package",
+    "slice": "slice",
+    "slices": "slice",
+    "pinch": "pinch",
+    "dash": "dash",
+    "stick": "stick",
+    "sticks": "stick",
+    "bunch": "bunch",
 }
 
 # Unicode vulgar fractions ("½ cup") appear throughout wiki-sourced recipes.
 VULGAR = {
-    "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1/3, "⅔": 2/3,
-    "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875,
+    "¼": 0.25,
+    "½": 0.5,
+    "¾": 0.75,
+    "⅓": 1 / 3,
+    "⅔": 2 / 3,
+    "⅛": 0.125,
+    "⅜": 0.375,
+    "⅝": 0.625,
+    "⅞": 0.875,
 }
 
 # Preparation noise stripped from the name so "finely chopped onion" and
@@ -45,16 +90,16 @@ PREP = re.compile(
     r"(chopped|minced|diced|sliced|grated|shredded|crushed|ground|melted|softened|"
     r"beaten|peeled|seeded|drained|rinsed|cooked|uncooked|raw|fresh|frozen|canned|"
     r"dried|optional|divided|to taste|for garnish|plus more)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _QTY = re.compile(r"^\s*(\d+\s+\d+/\d+|\d+/\d+|\d+\.\d+|\d+)")
 _PAREN = re.compile(r"\([^)]*\)")
 
 
-def _to_float(tok: str) -> Optional[float]:
+def _to_float(tok: str) -> float | None:
     tok = tok.strip()
     try:
-        if " " in tok:                      # "1 1/2"
+        if " " in tok:  # "1 1/2"
             whole, frac = tok.split(None, 1)
             num, den = frac.split("/")
             return float(whole) + float(num) / float(den)
@@ -85,13 +130,13 @@ def normalize_name(name: str) -> str:
     return s
 
 
-def parse(line: str) -> tuple[Optional[float], Optional[str], str]:
+def parse(line: str) -> tuple[float | None, str | None, str]:
     """'2 tbsp finely chopped parsley' -> (2.0, 'tbsp', 'parsley')."""
     text = line.strip()
     if not text:
         return None, None, ""
 
-    qty: Optional[float] = None
+    qty: float | None = None
     # Strip "(14.5 ounce)" style sizing before unit detection, otherwise the
     # paren swallows the real unit that follows it ("1 (14.5 oz) can ...").
     rest = _PAREN.sub(" ", text)
@@ -107,10 +152,10 @@ def parse(line: str) -> tuple[Optional[float], Optional[str], str]:
         m = _QTY.match(rest)
         if m:
             qty = _to_float(m.group(1))
-            rest = rest[m.end():]
+            rest = rest[m.end() :]
 
     rest = rest.strip(" -–\t")
-    unit: Optional[str] = None
+    unit: str | None = None
     parts = rest.split(None, 1)
     if parts:
         cand = re.sub(r"[^a-z]", "", parts[0].lower())

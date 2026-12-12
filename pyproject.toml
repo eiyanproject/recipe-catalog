@@ -1,0 +1,21 @@
+# Tool settings for the shared homelab Python checks (ruff, mypy, pytest).
+# Not an installable package: the API's dependencies are api/requirements.txt.
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares parameters with Query(...) defaults; that is its API.
+extend-immutable-calls = ["fastapi.Query", "fastapi.Depends"]
+
+[tool.mypy]
+# ingest/ scripts import their siblings (adapters.*, ingredient_parser) with
+# ingest/ on sys.path, and the API is the package "app" under api/.
+mypy_path = ["ingest", "api"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+pythonpath = ["ingest", "api"]
+testpaths = ["tests"]
+
+[tool.mutmut]
+# What the tests cover today; add api/app/ once it has tests.
+paths_to_mutate = ["ingest/"]
+tests_dir = ["tests/"]

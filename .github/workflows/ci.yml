@@ -1,0 +1,27 @@
+# The shared homelab checks, one job per part, on the homelab runner (CT 117):
+#   python  the API (api/), the ingest scripts (ingest/) and scripts/
+#   web     the React + TypeScript frontend (web/)
+# The coverage gate is today's number rounded down: raise it as tests grow.
+# It counts only the files the tests import (the ingest parser today).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    uses: eiyanproject/homelab/.github/workflows/python.yml@main
+    with:
+      coverage-min: 81
+      runs-on: '["self-hosted","homelab"]'
+  web:
+    uses: eiyanproject/homelab/.github/workflows/typescript.yml@main
+    with:
+      working-directory: web
+      runs-on: '["self-hosted","homelab"]'

@@ -9,10 +9,10 @@ page deeper, but a faceted UI wants a total count and jumpable pages, and no
 human scrolls past 10k results. The cap keeps a deep-offset scan from becoming
 a cheap way to pin the CPU on a small LXC.
 """
+
 from __future__ import annotations
 
 import time
-from typing import Optional
 
 from fastapi import APIRouter, Query
 
@@ -38,12 +38,12 @@ SORTS = {
 
 @router.get("/search", response_model=SearchResponse)
 def search(
-    q: Optional[str] = Query(None, description="Free text over title/tags/ingredients"),
-    tags: Optional[list[str]] = Query(None, description="Repeatable; AND-ed together"),
-    max_minutes: Optional[int] = Query(None, ge=1),
-    min_rating: Optional[float] = Query(None, ge=0, le=5),
-    max_ingredients: Optional[int] = Query(None, ge=1),
-    source: Optional[str] = Query(None, description="Source slug"),
+    q: str | None = Query(None, description="Free text over title/tags/ingredients"),
+    tags: list[str] | None = Query(None, description="Repeatable; AND-ed together"),
+    max_minutes: int | None = Query(None, ge=1),
+    min_rating: float | None = Query(None, ge=0, le=5),
+    max_ingredients: int | None = Query(None, ge=1),
+    source: str | None = Query(None, description="Source slug"),
     sort: str = Query("relevance"),
     limit: int = Query(24, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -107,9 +107,11 @@ def search(
 
     # Joins must precede WHERE, so build the FROM clause once and append the
     # predicate to it rather than concatenating a pre-filtered base.
-    from_sql = (" FROM recipe r"
-                " JOIN source src ON src.id = r.source_id"
-                " LEFT JOIN nutrition n ON n.recipe_id = r.id")
+    from_sql = (
+        " FROM recipe r"
+        " JOIN source src ON src.id = r.source_id"
+        " LEFT JOIN nutrition n ON n.recipe_id = r.id"
+    )
 
     cols = (
         "SELECT r.id, r.title, r.description, r.minutes, r.n_ingredients, r.n_steps,"
@@ -133,18 +135,23 @@ def search(
     use_pool = bool(q) and sort == "relevance" and (offset + limit) <= RANK_POOL
 
     with cursor() as cur:
-        cur.execute("SELECT count(*) AS n FROM recipe r"
-                    " JOIN source src ON src.id = r.source_id" + where_sql, params)
+        # Fixed SQL fragments chosen in code; every value is a psycopg %s parameter.
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+        cur.execute(
+            "SELECT count(*) AS n FROM recipe r"
+            " JOIN source src ON src.id = r.source_id" + where_sql,
+            params,
+        )
         total = cur.fetchone()["n"]
 
         if use_pool:
             sql = (
                 "WITH cand AS ("
                 " SELECT r.id FROM recipe r JOIN source src ON src.id = r.source_id"
-                + where_sql +
-                " ORDER BY r.review_count DESC LIMIT %s)"
-                + cols +
-                " FROM cand"
+                + where_sql
+                + " ORDER BY r.review_count DESC LIMIT %s)"
+                + cols
+                + " FROM cand"
                 " JOIN recipe r ON r.id = cand.id"
                 " JOIN source src ON src.id = r.source_id"
                 " LEFT JOIN nutrition n ON n.recipe_id = r.id"
@@ -153,8 +160,14 @@ def search(
             # CTE filters first, then the rank expression in the outer SELECT.
             args = params + [RANK_POOL] + rank_params + [limit, offset]
         else:
-            sql = cols + from_sql + where_sql + " ORDER BY " + order_sql + \
-                " LIMIT %s OFFSET %s"
+            sql = (
+                cols
+                + from_sql
+                + where_sql
+                + " ORDER BY "
+                + order_sql
+                + " LIMIT %s OFFSET %s"
+            )
             # rank params come first (SELECT list), then WHERE, then paging.
             args = rank_params + params + [limit, offset]
 
@@ -170,5 +183,7 @@ def search(
         # True when relevance ranking was computed over the bounded pool
         # rather than every match.
         truncated=use_pool and total > RANK_POOL,
-        results=[RecipeCard(**{k: v for k, v in r.items() if k != "rank"}) for r in rows],
+        results=[
+            RecipeCard(**{k: v for k, v in r.items() if k != "rank"}) for r in rows
+        ],
     )
