@@ -63,13 +63,28 @@ def health() -> dict:
 
 # The built React bundle is served by this same process in production, so the
 # LXC runs two containers (db + app) instead of three.
+def _safe_static_file(root: Path, rel: str) -> Path | None:
+    """The file at root/rel, only if it resolves to somewhere inside root.
+
+    Resolving first collapses ".." segments and follows symlinks, so neither
+    can lead out of the static dir.
+    """
+    if not rel or "\x00" in rel:
+        return None
+    base = root.resolve()
+    target = (base / rel).resolve()
+    if target.is_file() and target.is_relative_to(base):
+        return target
+    return None
+
+
 _static = Path(settings.static_dir)
 if _static.is_dir():
     app.mount("/assets", StaticFiles(directory=_static / "assets"), name="assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
-        target = _static / full_path
-        if full_path and target.is_file():
+        target = _safe_static_file(_static, full_path)
+        if target is not None:
             return FileResponse(target)
         return FileResponse(_static / "index.html")
