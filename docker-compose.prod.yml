@@ -48,6 +48,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
     depends_on:
       db:
         condition: service_healthy

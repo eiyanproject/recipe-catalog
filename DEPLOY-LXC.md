@@ -88,6 +88,12 @@ From the Proxmox host, with an optional rollback point:
 ./update-lxc.sh --ctid 115 --snapshot --yes
 ```
 
+It ends with the after-update check, `scripts/smoke.sh <url>` (read-only:
+`/api/health` and its `version`, the main page, a real search). On a failure it
+names the check and prints the rollback command; it never rolls back by itself.
+CI runs the same check against a fresh build (`scripts/ci-smoke.sh`), and
+homelab's update playbook runs it after each update.
+
 Or inside the container:
 
 ```bash

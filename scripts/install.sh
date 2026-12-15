@@ -65,6 +65,8 @@ DSN="postgresql://${POSTGRES_USER:-recipes}:${POSTGRES_PASSWORD}@db:5432/${POSTG
 
 # ---------------------------------------------------------------- build
 say "Building images (first run pulls ~400 MB)"
+GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+export GIT_COMMIT
 $COMPOSE build
 
 say "Starting database"

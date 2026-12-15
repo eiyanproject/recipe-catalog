@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import get_settings
+from .config import APP_VERSION, build_version, get_settings
 from .db import close_pool, cursor, init_pool
 from .routers import facets, pantry, recipes, search
 
@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Recipe Catalog API",
-    version="0.1.0",
+    version=APP_VERSION,
     description="Search over locally-ingested open recipe datasets.",
     lifespan=lifespan,
 )
@@ -58,7 +58,12 @@ def health() -> dict:
     # Named _approx because reltuples drifts between ANALYZEs -- it read
     # 189,660 against 231,636 actual rows. The exact figure the UI shows
     # comes from /api/facets.total_recipes, which is cached.
-    return {"status": "ok", "recipes_approx": n, "public_only": settings.public_only}
+    return {
+        "status": "ok",
+        "version": build_version(),
+        "recipes_approx": n,
+        "public_only": settings.public_only,
+    }
 
 
 # The built React bundle is served by this same process in production, so the

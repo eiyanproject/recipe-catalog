@@ -30,8 +30,12 @@ COPY --from=web /build/dist ./static
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
 USER appuser
 
+# The commit this image was built from, for /api/health's version
+# (scripts/install.sh and update.sh pass it; a plain build says "unknown").
+ARG GIT_COMMIT=unknown
 ENV STATIC_DIR=/app/static \
-    PORT=8000
+    PORT=8000 \
+    GIT_COMMIT=${GIT_COMMIT}
 
 EXPOSE 8000
 

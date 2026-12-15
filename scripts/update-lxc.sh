@@ -77,6 +77,20 @@ pct exec "$CTID" -- bash -lc "cd '$DIR' && bash ./scripts/update.sh${EXTRA}"
 
 NEW=$(pct exec "$CTID" -- bash -lc "cd '$DIR' && git rev-parse --short HEAD" 2>/dev/null || echo "?")
 
+echo "==> after-update check"
+# The container's checkout is the version just installed, so its smoke.sh is
+# the matching one. It never rolls back by itself.
+if ! pct exec "$CTID" -- bash -lc "cd '$DIR' && bash ./scripts/smoke.sh http://127.0.0.1:\$(grep -oP '^APP_PORT=\K.*' .env || echo 8000)"; then
+  echo
+  echo "  error: the after-update check failed (the FAIL line above). The update is in place (${CURRENT} -> ${NEW})." >&2
+  if [[ "$SNAPSHOT" == "yes" ]]; then
+    echo "  To go back: pct rollback $CTID $SNAP" >&2
+  else
+    echo "  There is no snapshot from this run (it was started without --snapshot)." >&2
+  fi
+  exit 1
+fi
+
 cat <<DONE
 
   Done.  ${CURRENT} -> ${NEW}

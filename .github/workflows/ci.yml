@@ -1,6 +1,7 @@
 # The shared homelab checks, one job per part, on the homelab runner (CT 117):
 #   python  the API (api/), the ingest scripts (ingest/) and scripts/
 #   web     the React + TypeScript frontend (web/)
+#   smoke   the after-update check against a fresh production stack
 # The coverage gate is today's number rounded down: raise it as tests grow.
 # It counts only the files the tests import (the ingest parser today).
 name: CI
@@ -25,3 +26,12 @@ jobs:
     with:
       working-directory: web
       runs-on: '["self-hosted","homelab"]'
+  # The after-update check (scripts/smoke.sh) against the production stack,
+  # built fresh under a throwaway project name with an empty database. The
+  # job has the runner's Docker socket; scripts/ci-smoke.sh removes it all.
+  smoke:
+    runs-on: ["self-hosted", "homelab"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the stack and run the after-update check
+        run: scripts/ci-smoke.sh

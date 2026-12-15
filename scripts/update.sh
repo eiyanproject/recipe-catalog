@@ -54,6 +54,8 @@ if [ "$PULL" -eq 1 ]; then
 fi
 
 say "Rebuilding"
+GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+export GIT_COMMIT
 $COMPOSE build app
 
 say "Ensuring the database is up"

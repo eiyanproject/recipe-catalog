@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings
@@ -17,6 +18,17 @@ class Settings(BaseSettings):
 
     class Config:
         env_file = ".env"
+
+
+APP_VERSION = "0.1.0"
+
+
+def build_version() -> str:
+    """APP_VERSION plus the commit the image was built from (GIT_COMMIT, a
+    build argument set by scripts/install.sh and update.sh), as /api/health
+    reports it."""
+    commit = os.environ.get("GIT_COMMIT", "").strip() or "unknown"
+    return f"{APP_VERSION}+{commit}"
 
 
 @lru_cache
