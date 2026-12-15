@@ -24,7 +24,8 @@ printf 'POSTGRES_PASSWORD=smoke-%s\n' "$RANDOM$RANDOM" > "$env_file"
 printf 'services:\n  app:\n    ports: !reset []\n' > "$override"
 
 cleanup() {
-  "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+  # --rmi local: the app image built here goes too (the CI box's disk is shared).
+  "${compose[@]}" down -v --rmi local --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -46,9 +47,9 @@ echo "==> start"
 
 echo "==> smoke"
 # The script goes in on stdin: no bind mount, so this works from a container
-# with the Docker socket too.
+# with the Docker socket too. alpine + bash + curl: a few MB on the CI box.
 if ! docker run --rm -i --network "${project}_default" -e SMOKE_ALLOW_EMPTY=1 \
-     golang:latest bash -s -- http://app:8000 < "$root/scripts/smoke.sh"; then
+     alpine:latest sh -c 'apk add -q bash curl && bash -s -- http://app:8000' < "$root/scripts/smoke.sh"; then
   echo "--- app log (last 20 lines)"
   "${compose[@]}" logs --tail 20 app
   exit 1
