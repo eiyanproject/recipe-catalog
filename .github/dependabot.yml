@@ -1,0 +1,32 @@
+# Weekly update PRs for everything this repo pins. Each PR runs the CI checks
+# (python, web, smoke) before it can be merged; nothing merges itself.
+# Postgres is held at major 16: a major bump needs a dump and restore
+# (DEPLOY-LXC.md "Backup"), so it is a decision, not a routine PR.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /api
+    schedule: {interval: weekly}
+  - package-ecosystem: pip
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: npm
+    directory: /web
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: {interval: weekly}
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}

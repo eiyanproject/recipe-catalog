@@ -1,8 +1,10 @@
+# Base images are pinned to tag + digest; Dependabot (.github/dependabot.yml)
+# proposes the bumps. Postgres stays on major 16: a major needs a dump/restore.
 # Two-stage: node builds the SPA, python serves it alongside the API.
 # One runtime container instead of a separate nginx, because on a small LXC an
 # extra container costs ~30 MB of RSS for no benefit at this traffic level.
 
-FROM node:22-alpine AS web
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS web
 WORKDIR /build
 COPY web/package.json web/package-lock.json* ./
 # npm ci needs a lockfile; fall back to install so a fresh clone still builds.
@@ -11,7 +13,7 @@ COPY web/ ./
 RUN npm run build
 
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
