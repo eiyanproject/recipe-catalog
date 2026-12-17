@@ -118,7 +118,12 @@ pct exec "$CTID" -- bash -lc '
   set -e
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq ca-certificates curl git unzip rsyslog >/dev/null
+  apt-get install -y -qq ca-certificates curl git unzip rsyslog unattended-upgrades >/dev/null
+  # Debian security updates only (the package default). Docker comes from its
+  # own repo and is not in that origin list, so the engine never restarts
+  # under the app; it is updated by hand (DEPLOY-LXC.md "OS updates").
+  printf "APT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n" \
+    > /etc/apt/apt.conf.d/20auto-upgrades
 '
 
 echo "==> installing Docker"

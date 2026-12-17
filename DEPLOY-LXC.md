@@ -107,6 +107,23 @@ The corpus is never touched by `update.sh`. Migrations are
 `CREATE ... IF NOT EXISTS`, so re-applying them is a no-op on a current schema
 and picks up anything new. It refuses to pull over a dirty working tree.
 
+## OS updates and dependencies
+
+- **Debian security patches** install on their own: `bootstrap-lxc.sh` sets up
+  `unattended-upgrades` (security origin only, no automatic reboot). A CT built
+  before this change needs it once: `pct exec 115 -- bash -c 'apt-get install -y
+  unattended-upgrades && printf "APT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n"
+  > /etc/apt/apt.conf.d/20auto-upgrades'`.
+- **Monthly, by hand:** `pct exec 115 -- apt-get update && apt-get -s dist-upgrade`
+  to see what is held back (Docker, the kernel is the host's), then
+  `./update-lxc.sh --ctid 115 --snapshot --yes`. Reboot the CT if
+  `/var/run/reboot-required` exists.
+- **Images and packages** are pinned (tag and digest in `Dockerfile` and the
+  compose files, ranges plus `web/package-lock.json` for libraries).
+  Dependabot opens a weekly PR per ecosystem; CI must pass, then merge and
+  deploy with `update-lxc.sh`. Postgres major and Python minor bumps are
+  ignored on purpose: a Postgres major needs a dump and restore (see Backup).
+
 ## Postgres tuning by profile
 
 Set these in `.env`:
