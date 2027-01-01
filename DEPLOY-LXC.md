@@ -28,7 +28,10 @@ Disk breakdown at the recommended profile:
 The raw CSVs are only needed while ingesting. Delete `data/raw/*.csv`
 afterwards and reclaim 644 MB.
 
-**Steady state is about 2.3 GB and does not grow.** The corpus is read-only —
+**Steady state is about 2.3 GB and does not grow.** (Unconfirmed: the live
+container showed 5.9 GB used on 2026-11-26, before the log and cache caps
+were deployed. After deploying them, run `du -xh --max-depth=2 /var/lib/docker /srv | sort -h | tail -20`
+in the container and correct this figure.) The corpus is read-only —
 there is no write path in the API, and `update.sh` never re-ingests — so the
 only things that could creep were the container logs and the BuildKit cache.
 Both are now bounded: `docker-compose.prod.yml` caps the logs, and
